@@ -24,23 +24,30 @@ export const PRICE_RULE_MARKET_UNDERCUT = 'SELL=MAX(MSG42+25% FLOOR, REF×(1+MAR
  *  تا قیمت نمایشی و قیمت تسویه هرگز اختلاف نداشته باشند.
  *  کف قیمت = قیمت ثبت‌شدهٔ کالا (حاصل +۲۵٪ انباری پیام ۴۲) — هرگز کاهش نمی‌یابد؛
  *  مرجع بازار = refPrice تازهٔ ثبت‌شدهٔ کالا × (۱ + حاشیهٔ شفاف ۵–۸٪) — فقط برای افزایش.
- *  پارامتر policy فقط برای سازگاری امضا نگه داشته شده است؛ وابستگی فروشگاه حذف شده. */
+ *  پارامتر policy فقط برای سازگاری امضا نگه داشته شده است؛ وابستگی فروشگاه حذف شده.
+ *  marginPct اختیاری: اگر فراخوان از قبل تنظیمات را خوانده، پاس داده شود تا
+ *  هر قلم یک خوانش دیتابیس جدید نکند (پیام ۴۲ب — سبک‌سازی لودر میز کالا). */
 export async function goodsSellBase(
   p: { price: number; refPrice: number | null; priceDate?: string | null; priceRule?: string | null },
   _policy: { sellBase: number | null; medianRef: number | null },
-  cutoffJalali: string
+  cutoffJalali: string,
+  marginPctHint?: number
 ): Promise<{ base: number; rule: string; marketRef: number | null; marginPct: number }> {
   const fresh = isPriceFresh(p.priceDate, cutoffJalali);
   let marketRef: number | null = null;
   let marginPct = 6;
-  try {
-    const { getSettings } = await import('@/lib/settings');
-    const s = await getSettings();
-    marginPct = Math.min(
-      Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
-      parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
-    );
-  } catch { /* پیش‌فرض ۶٪ */ }
+  if (marginPctHint && Number.isFinite(marginPctHint) && marginPctHint > 0) {
+    marginPct = marginPctHint; // خوانش یک‌باره در سطح فراخوان — بدون کوئری اضافه
+  } else {
+    try {
+      const { getSettings } = await import('@/lib/settings');
+      const s = await getSettings();
+      marginPct = Math.min(
+        Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
+        parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
+      );
+    } catch { /* پیش‌فرض ۶٪ */ }
+  }
   // پیام ۴۲: مرجع = قیمت مرجع ثبت‌شدهٔ کالا — هیچ استعلام فروشگاهی در قیمت‌گذاری نقش ندارد
   if (fresh && p.refPrice && p.refPrice > 0) {
     marketRef = p.refPrice;
@@ -122,6 +129,10 @@ export async function generateDailyReport(actor = 'SYSTEM'): Promise<{ reportId?
   const offers = ids.length ? await db.productOffer.findMany({ where: { productId: { in: ids }, active: true } }) : [];
 
   const items: DailyReportItem[] = [];
+  const marginReport = Math.min(
+    Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
+    parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
+  );
   for (const p of products) {
     const pos = offers.filter((o) => o.productId === p.id);
     const policy = await computeOfferPolicy(
@@ -133,10 +144,11 @@ export async function generateDailyReport(actor = 'SYSTEM'): Promise<{ reportId?
         storeName: o.storeName,
         fetchedAt: o.fetchedAt,
         active: o.active,
-      }))
+      })),
+      { marginPct: marginReport }
     );
     // پیام ۴۲: کف = قیمت ثبت‌شدهٔ +۲۵٪ انباری؛ مرجع بازار فقط برای افزایش
-    const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate }, policy, cutoff);
+    const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate }, policy, cutoff, marginReport);
     const fresh = isPriceFresh(p.priceDate, cutoff);
     items.push({
       productId: p.id,

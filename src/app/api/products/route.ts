@@ -49,6 +49,11 @@ export async function GET() {
       const courierSmall = parseInt(s.COURIER_FEE_SMALL || '250000', 10) || 250000;
       const courierHeavy = parseInt(s.COURIER_FEE_HEAVY || '750000', 10) || 750000;
       // پیام ۴۲: کف قیمت = قیمت ثبت‌شدهٔ +۲۵٪ انباری؛ رصد مرجع فقط برای افزایش
+      // پیام ۴۲ب: حاشیهٔ شفاف یک‌بار در سطح لودر خوانده می‌شود (سبک‌سازی — بدون ۲×N خوانش تنظیمات)
+      const marginPct = Math.min(
+        Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
+        parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
+      );
 
       const rows = await db.product.findMany({
         where: { active: true, priceStatus: { not: 'FROZEN' } },
@@ -93,10 +98,11 @@ export async function GET() {
             fetchedAt: o.fetchedAt,
             active: o.active,
             shamsi: o.fetchedShamsi,
-          }))
+          })),
+          { marginPct }
         );
 
-        const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate }, policy, cutoff);
+        const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate }, policy, cutoff, marginPct);
         const sellBase = gsb.base;
         // پیام ۴۲: موجودی فقط از بروزترین استعلام انبار — بدون استعلام انبار موجودی صفر است
         // (عدد ثبت‌شدهٔ قدیمی کالا دیگر به نمایش عمومی نمی‌رود)

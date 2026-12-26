@@ -79,6 +79,11 @@ export async function POST(req: Request) {
   // پایهٔ فروش — همان موتور میز کالا (پلن ۱۹: مرجع بازار − ۱٬۰۰۰ تومان، فقط افزایش؛
   // در نبود مرجع معتبر، قیمت ثبت‌شده) — هم‌روال با فهرست عمومی /api/products
   const offers = await db.productOffer.findMany({ where: { productId: product.id, active: true } });
+  // پیام ۴۲ب: حاشیهٔ شفاف از تنظیماتِ خوانده‌شدهٔ بالا — بدون خوانش اضافه
+  const marginOrder = Math.min(
+    Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
+    parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
+  );
   const policy = await computeOfferPolicy(
     offers.map((o) => ({
       side: (o.side as 'STORE' | 'WAREHOUSE') ?? 'STORE',
@@ -89,9 +94,10 @@ export async function POST(req: Request) {
       fetchedAt: o.fetchedAt,
       active: o.active,
       shamsi: o.fetchedShamsi,
-    }))
+    })),
+    { marginPct: marginOrder }
   );
-  const gsb = await goodsSellBase({ price: product.price, refPrice: product.refPrice, priceDate: product.priceDate }, policy, cutoff);
+  const gsb = await goodsSellBase({ price: product.price, refPrice: product.refPrice, priceDate: product.priceDate }, policy, cutoff, marginOrder);
   const sellBase = gsb.base;
 
   // محاسبات صفحهٔ پرداخت — پلن ۲٫۱: قیمت فروش = میانهٔ مرجع + حاشیهٔ شفاف (همان sellBase)؛
