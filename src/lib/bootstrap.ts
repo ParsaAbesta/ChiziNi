@@ -341,7 +341,7 @@ export async function ensureBootstrap(): Promise<void> {
     }
 
     // ۹) نسخهٔ سامانه — خودترمیم در برابر مرحلهٔ fix_version وِرک‌فلو
-    if (s.VERSION !== 'v1.6.0') await setSetting('VERSION', 'v1.6.0'); // پیام ۴۲ — میز کالا انباری + قیمت‌های +۲۵٪
+    if (s.VERSION !== 'v1.6.1') await setSetting('VERSION', 'v1.6.1'); // پیام ۴۳ — استعلام قیمت روز + شبکهٔ تأمین + فروشگاه‌های همکار + نمادها
 
     done = true;
   } catch {

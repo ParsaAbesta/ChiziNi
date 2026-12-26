@@ -12,6 +12,11 @@ const KIND_FA: Record<string, string> = {
   SERVICES: 'خدمات', PRICE_AGGREGATOR: 'مرجع مقایسه قیمت', GOODS: 'کالا',
 };
 
+// پیام ۴۳ — نقش مجموعه در شبکهٔ تأمین
+const ROLE_FA: Record<string, string> = {
+  WAREHOUSE: 'انبار', SUPPLIER: 'تأمین‌کننده', IMPORTER: 'واردکننده',
+};
+
 /** GET /api/admin/warehouses → { warehouses } (+ شمار کالاهای هر انبار) */
 export async function GET() {
   if (!(await isAdmin())) return unauthorized();
@@ -23,6 +28,8 @@ export async function GET() {
     warehouses: warehouses.map((w) => ({
       id: w.id, key: w.key, nameFa: w.nameFa, nameEn: w.nameEn, kind: w.kind,
       kindFa: KIND_FA[w.kind] ?? w.kind,
+      role: (w as { role?: string }).role ?? 'WAREHOUSE',
+      roleFa: ROLE_FA[(w as { role?: string }).role ?? 'WAREHOUSE'] ?? 'انبار',
       website: w.website, phone: w.phone, address: w.address, city: w.city,
       linkTemplate: w.linkTemplate, active: w.active, priceListFresh: w.priceListFresh,
       verified: w.verified, verifiedAt: w.verifiedAt, notes: w.notes,
@@ -37,6 +44,7 @@ const upsertSchema = z.object({
   nameFa: z.string().trim().min(2).max(120),
   nameEn: z.string().trim().max(120).default(''),
   kind: z.enum(['COMPUTER', 'APPLIANCE', 'MARKETPLACE', 'SERVICES', 'PRICE_AGGREGATOR', 'GOODS']).default('GOODS'),
+  role: z.enum(['WAREHOUSE', 'SUPPLIER', 'IMPORTER']).default('WAREHOUSE'), // پیام ۴۳
   website: z.string().trim().max(200).optional().nullable(),
   phone: z.string().trim().max(40).optional().nullable(),
   address: z.string().trim().max(400).optional().nullable(),
@@ -54,6 +62,7 @@ const patchSchema = z.object({
   active: z.boolean().optional(),
   verified: z.boolean().optional(),
   priceListFresh: z.boolean().optional(),
+  role: z.enum(['WAREHOUSE', 'SUPPLIER', 'IMPORTER']).optional(), // پیام ۴۳
   phone: z.string().trim().max(40).optional().nullable(),
   website: z.string().trim().max(200).optional().nullable(),
   address: z.string().trim().max(400).optional().nullable(),

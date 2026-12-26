@@ -7,6 +7,7 @@ import { t } from './i18n';
 import { money, moneyLabel, ProductIconView, faDigits } from './util';
 import { ArtTile, ArtWatermark, subjectForProduct } from './artwork'; // پیام ۲۷ (v11): آیکون طراحی‌شده + واترمارک هر کالا
 import GoodsImage from './GoodsImage'; // پیام ۳۰: تصاویر واقعی کالاها (/goods-img)
+import { InquiryNoteButton } from './PriceInquiry'; // پیام ۴۳: استعلام قیمت روز کنار هر کالا
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -431,6 +432,8 @@ function ProductCard({ p, lang, onOrder }: { p: ProductLite; lang: 'fa' | 'en'; 
             {t('productOrder', lang)}
           </Button>
         </div>
+        {/* پیام ۴۳ (۱۴۰۵/۱۰/۰۶): متن نوسان بازار + دکمهٔ استعلام کنار هر کالا — دستور مالک */}
+        <InquiryNoteButton productKey={p.key} />
       </CardContent>
     </Card>
   );

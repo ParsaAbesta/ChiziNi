@@ -13,6 +13,7 @@ import { ArtTile, ArtWatermark, subjectForService } from './artwork'; // پیا�
 import { normalizeFa, scoreDoc, rankDocs, preNormDoc, prepareQuery, SEARCH_MIN_SCORE } from '@/lib/searchEngine'; // پیام ۳۳/۳۵: موتور مشترک جستجو
 import { MIZKALA_PUBLIC_ENABLE } from '@/lib/constants'; // پیام ۳۱/۳۳: چیپ «کالاهای مرتبط» فقط وقتی میز کالا روشن است
 import { GetAppSection } from './GetApp';
+import { InquiryNoteButton } from './PriceInquiry'; // پیام ۴۳: استعلام قیمت روز کنار هر خدمت
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -507,6 +508,9 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
             )}
           </div>
         )}
+
+        {/* پیام ۴۳ (۱۴۰۵/۱۰/۰۶): متن نوسان بازار + دکمهٔ استعلام کنار هر خدمت — دستور مالک */}
+        <InquiryNoteButton serviceKey={s.key} />
 
         <div className="mt-auto flex items-center justify-between gap-2">
           <div>

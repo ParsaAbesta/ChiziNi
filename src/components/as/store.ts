@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Lang } from './i18n';
 
-export type View = 'home' | 'services' | 'sg' | 'products' | 'own' | 'market' | 'invest' | 'fund' | 'order' | 'track' | 'help' | 'contact' | 'join' | 'admin' | 'hamkar';
+export type View = 'home' | 'services' | 'sg' | 'products' | 'own' | 'market' | 'invest' | 'fund' | 'order' | 'track' | 'help' | 'contact' | 'join' | 'admin' | 'hamkar' | 'stores' | 'trust';
 
 export interface CartItem {
   key: string;

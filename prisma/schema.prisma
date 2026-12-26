@@ -360,6 +360,8 @@ model Warehouse {
   nameFa        String
   nameEn        String    @default("")
   kind          String    @default("GOODS") // COMPUTER | APPLIANCE | MARKETPLACE | SERVICES | PRICE_AGGREGATOR
+  // پیام ۴۳ (۱۴۰۵/۱۰/۰۶): نقش مجموعه در شبکهٔ تأمین — لیست کامل انبارها + تأمین‌کنندگان + واردکنندگان
+  role          String    @default("WAREHOUSE") // WAREHOUSE | SUPPLIER | IMPORTER
   website       String?
   phone         String?
   address       String?
@@ -778,4 +780,65 @@ model GeoLog {
   kind      String   @default("PING") // PING | ORDER | PAY
   orderCode String?
   ua        String?
+}
+
+// ─── پیام ۴۳ (۱۴۰۵/۱۰/۰۶): فروشگاه‌های همکار — ثبت فروشگاه برای عرضهٔ کالا (مانند ترب) ──
+// «فروشگاه‌ها بتوانند جهت همکاری با ما، فروشگاه خود را ثبت نموده و بدینوسیله کالاهای خود را عرضه نمایند.»
+// قواعد مالک:
+//  ۱) هر فروشگاه با «جواز و پروانه کسب» ثبت‌نام می‌کند و باید ابتدا توسط سایت‌های احراز هویت
+//     مورد نیاز (مجوزیار/درگاه ملی مجوزها، شاهکار، نشانی ملی، ثبت‌نام مالیاتی) تأیید شود.
+//  ۲) پورسانت دریافتی از فروشگاه‌ها مطابق پورسانت ترب حین ثبت با ثبت‌کننده توافق می‌شود
+//     (مدل ترب = بدون پورسانت فروش؛ هزینهٔ خدماتی جداگانه) و در محاسبات لحاظ می‌شود.
+//  ۳) هر فروشگاه به «قیمت انبار» با چیزی‌نی حساب می‌کند تا ما به «قیمت فروش در آن فروشگاه»
+//     برای فروش نمایش دهیم.
+model PartnerStore {
+  id             String   @id @default(cuid())
+  code           String   @unique // PS-XXXXXX — کد پیگیری ثبت‌نام
+  storeName      String
+  ownerName      String
+  ownerNationalId String // کد ملی صاحب فروشگاه — برای احراز هویت
+  mobile         String
+  phone          String?
+  city           String   @default("تهران")
+  address        String
+  website        String?
+  category       String   @default("OTHER") // COMPUTER | MOBILE | APPLIANCE | DIGITAL | OTHER
+  // ─── جواز و پروانه کسب — الزامی ───
+  licenseType    String   @default("جواز کسب") // جواز کسب | پروانه کسب | مجوز ثبت‌شده
+  licenseNumber  String
+  licenseIssuer  String? // اتحادیه / دایرهٔ اصناف صادرکننده
+  // ─── احراز هویت اجباری — وضعیت هر مرحله (توسط ادمین/مالک پس از استعلام سایت‌ها) ───
+  verifyMojavez  Boolean  @default(false) // درگاه ملی مجوزهای کشور — اعتبار جواز (mojavez.ir)
+  verifyShahkar  Boolean  @default(false) // شاهکار — تطابق موبایل با هویت صاحب فروشگاه (shahkar.ir)
+  verifyNeshani  Boolean  @default(false) // نشانی ملی — صحت نشانی محل کسب (neshani.ir)
+  verifyTax      Boolean  @default(false) // ثبت‌نام مالیاتی / کد اقتصادی (my.tax.gov.ir)
+  verifiedAt     DateTime?
+  verifiedBy     String?
+  // ─── پورسانت مطابق ترب — با ثبت‌کننده توافق‌شده؛ در محاسبات فروش لحاظ می‌شود ───
+  commissionPct  Float    @default(0) // درصد پورسانت توافق‌شده روی فروش (مدل ترب = صفر)
+  commissionAgreedAt DateTime?
+  commissionNote String?
+  // ─── تسویه به قیمت انبار ───
+  warehouseTerms Boolean  @default(true) // تسویهٔ کالا به قیمت انبار — پیش‌شرط همکاری
+  status         String   @default("SUBMITTED") // SUBMITTED | ID_CHECK | LICENSE_CHECK | ACTIVE | REJECTED
+  rejectReason   String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  sales          PartnerStoreSale[]
+}
+
+// ─── پیام ۴۳: فروش ثبت‌شدهٔ هر فروشگاه همکار — پورسانت توافق‌شده در محاسبات لحاظ می‌شود ──
+// مبلغ فروش = قیمت فروش نمایش‌داده‌شده در میز کالا | تسویه فروشگاه = قیمت انبار
+// پورسانت = amount × commissionPct٪ (در لحظهٔ ثبت فروش محاسبه و قفل می‌شود)
+model PartnerStoreSale {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     PartnerStore @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  amount    Int // مبلغ فروش (تومان) — قیمت فروش نمایش‌داده‌شده
+  warehouseAmount Int @default(0) // تسویه به قیمت انبار (تومان) — محرمانه
+  commission Int   @default(0) // پورسانت محاسبه‌شده (تومان) = amount × pct
+  note      String?
+  createdAt DateTime @default(now())
+  @@index([storeId])
 }

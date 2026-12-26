@@ -862,8 +862,15 @@ function AddProductDialog({ open, onOpenChange, lang, onDone }: { open: boolean;
 interface WarehouseRow {
   id: string; key: string; nameFa: string; kind: string; website: string | null; phone: string | null;
   address: string | null; city: string; linkTemplate: string | null; active: boolean;
-  priceListFresh: boolean; verified: boolean; notes: string | null; _count?: { products: number };
+  priceListFresh: boolean; verified: boolean; notes: string | null;
+  role?: string; roleFa?: string; // پیام ۴۳ — انبار | تأمین‌کننده | واردکننده
+  _count?: { products: number };
 }
+
+// پیام ۴۳ — نقش مجموعه در شبکهٔ تأمین
+const ROLE_LABEL: Record<string, string> = {
+  WAREHOUSE: 'انبار', SUPPLIER: 'تأمین‌کننده', IMPORTER: 'واردکننده',
+};
 
 const KIND_FA: Record<string, string> = {
   COMPUTER: 'کامپیوتر', APPLIANCE: 'لوازم خانگی', MARKETPLACE: 'بازارگاه آنلاین',
@@ -907,7 +914,9 @@ export function WarehousesTab({ lang }: { lang: 'fa' | 'en' }) {
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Building2 className="h-4.5 w-4.5" /></span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">{w.nameFa}</p>
-                    <p className="text-[10px] text-muted-foreground">{KIND_FA[w.kind] ?? w.kind} · {w.city} · {w._count?.products ?? 0} {isFa ? 'کالا' : 'items'}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {ROLE_LABEL[w.role ?? 'WAREHOUSE'] ?? w.role ?? 'انبار'} · {KIND_FA[w.kind] ?? w.kind} · {w.city} · {w._count?.products ?? 0} {isFa ? 'کالا' : 'items'}
+                    </p>
                   </div>
                   <Badge variant={w.verified ? 'default' : 'outline'} className="text-[9px]">{w.verified ? (isFa ? 'تأیید فعال' : 'verified') : (isFa ? 'نیاز به تأیید' : 'unverified')}</Badge>
                 </div>
@@ -921,6 +930,22 @@ export function WarehousesTab({ lang }: { lang: 'fa' | 'en' }) {
                 </div>
                 <Separator />
                 <div className="flex flex-wrap items-center gap-2">
+                  {/* پیام ۴۳ — نقش در شبکهٔ تأمین: انبار / تأمین‌کننده / واردکننده */}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    title={isFa ? 'تغییر نقش: انبار ← تأمین‌کننده ← واردکننده' : 'Cycle role'}
+                    onClick={() => {
+                      const order = ['WAREHOUSE', 'SUPPLIER', 'IMPORTER'] as const;
+                      const cur = order.indexOf((w.role ?? 'WAREHOUSE') as typeof order[number]);
+                      const next = order[(cur + 1) % order.length];
+                      patch({ id: w.id, role: next }, isFa ? `نقش ← ${ROLE_LABEL[next]}` : 'Role updated');
+                    }}
+                  >
+                    <Building2 className="h-3.5 w-3.5" />
+                    {ROLE_LABEL[w.role ?? 'WAREHOUSE'] ?? w.role ?? 'انبار'}
+                  </Button>
                   <Button size="sm" variant={w.verified ? 'outline' : 'default'} className="h-7 text-[11px]" onClick={() => patch({ id: w.id, verified: !w.verified }, isFa ? (w.verified ? 'تأیید لغو شد' : 'مجموعه تأیید شد') : 'Updated')}>
                     <ShieldCheck className="h-3.5 w-3.5" />{w.verified ? (isFa ? 'لغو تأیید' : 'Unverify') : (isFa ? 'تأیید فعال بودن' : 'Verify')}
                   </Button>
@@ -1920,6 +1945,250 @@ export function PriceToolsTab({ lang }: { lang: 'fa' | 'en' }) {
           onClose={() => setTarget(null)}
           onApplied={() => { search(); }}
         />
+      )}
+    </div>
+  );
+}
+
+// ═══ پیام ۴۳ (۱۴۰۵/۱۰/۰۶): فروشگاه‌های همکار — ثبت فروشگاه برای عرضهٔ کالا (مانند ترب) ═══════
+// جواز/پروانهٔ کسب + تأیید اجباری در سایت‌های احراز هویت (مجوزیار، شاهکار، نشانی، مالیات)؛
+// پورسانت مطابق ترب (حین ثبت با ثبت‌کننده توافق — در محاسبات لحاظ می‌شود)؛ تسویه به قیمت انبار.
+interface PartnerStoreRow {
+  id: string; code: string; storeName: string; ownerName: string; ownerNationalId: string;
+  mobile: string; phone: string | null; city: string; address: string; website: string | null;
+  category: string; licenseType: string; licenseNumber: string; licenseIssuer: string | null;
+  verify: { mojavez: boolean; shahkar: boolean; neshani: boolean; tax: boolean };
+  verifiedAt: string | null; verifiedBy: string | null;
+  commissionPct: number; commissionAgreedAt: string | null; commissionNote: string | null;
+  warehouseTerms: boolean; status: string; statusFa: string; rejectReason: string | null;
+  active: boolean; createdAt: string;
+  salesRecent: { id: string; amount: number; warehouseAmount: number; commission: number; note: string | null; createdAt: string }[];
+}
+
+const PS_VERIFY_SITES: { key: 'mojavez' | 'shahkar' | 'neshani' | 'tax'; fa: string; en: string; href: string }[] = [
+  { key: 'mojavez', fa: 'درگاه ملی مجوزها (اعتبار جواز)', en: 'Mojavez national licensing', href: 'https://mojavez.ir/' },
+  { key: 'shahkar', fa: 'شاهکار (تطابق موبایل با هویت)', en: 'Shahkar mobile-identity match', href: 'https://shahkar.ir/' },
+  { key: 'neshani', fa: 'نشانی ملی (نشانی محل کسب)', en: 'Neshani address registry', href: 'https://neshani.ir/' },
+  { key: 'tax', fa: 'ثبت‌نام مالیاتی (کد اقتصادی)', en: 'Tax registration', href: 'https://my.tax.gov.ir/' },
+];
+
+const PS_STATUS_FA: Record<string, string> = {
+  SUBMITTED: 'دریافت شد', ID_CHECK: 'احراز هویت هویتی', LICENSE_CHECK: 'استعلام جواز', ACTIVE: 'فعال', REJECTED: 'رد شده',
+};
+
+export function PartnerStoresTab({ lang }: { lang: 'fa' | 'en' }) {
+  const isFa = lang === 'fa';
+  const [rows, setRows] = useState<PartnerStoreRow[] | null>(null);
+  const [totals, setTotals] = useState<{ salesCount: number; salesAmount: number; warehouseAmount: number; commission: number } | null>(null);
+  const [busy, setBusy] = useState<string>('');
+  const [saleFor, setSaleFor] = useState<PartnerStoreRow | null>(null);
+  const [saleAmount, setSaleAmount] = useState('');
+  const [saleWarehouse, setSaleWarehouse] = useState('');
+  const [commissionEdit, setCommissionEdit] = useState<Record<string, string>>({});
+
+  const load = useCallback(() => {
+    api<{ stores: PartnerStoreRow[]; totals: { salesCount: number; salesAmount: number; warehouseAmount: number; commission: number } }>('/api/admin/partner-stores')
+      .then((d) => { setRows(d.stores); setTotals(d.totals); })
+      .catch((e) => toast.error(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  async function patch(id: string, body: Record<string, unknown>, msg: string) {
+    setBusy(id);
+    try {
+      await api('/api/admin/partner-stores', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...body }) });
+      toast.success(msg);
+      load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function addSale() {
+    if (!saleFor) return;
+    const amount = parseInt(saleAmount.replace(/\D/g, ''), 10);
+    const wh = parseInt(saleWarehouse.replace(/\D/g, ''), 10);
+    if (!Number.isFinite(amount) || amount <= 0) { toast.error(isFa ? 'مبلغ فروش نامعتبر است' : 'Invalid amount'); return; }
+    setBusy(saleFor.id);
+    try {
+      const r = await post<{ ok: boolean; sale: { commission: number } }>('/api/admin/partner-stores', {
+        action: 'add-sale', storeId: saleFor.id, amount, warehouseAmount: Number.isFinite(wh) ? wh : 0,
+      });
+      toast.success(isFa ? `فروش ثبت شد — پورسانت ${saleFor.commissionPct}٪: ${r.sale.commission.toLocaleString('fa-IR')} تومان` : `Sale recorded — commission ${r.sale.commission}`);
+      setSaleFor(null); setSaleAmount(''); setSaleWarehouse('');
+      load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <p className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-xs leading-6">
+        {isFa
+          ? 'ثبت فروشگاه برای همکاری و عرضهٔ کالا (مانند ترب) — پیام ۴۳: هر فروشگاه با جواز/پروانهٔ کسب ثبت‌نام می‌کند و باید ابتدا در هر چهار سایت احراز هویت تأیید شود؛ سپس پورسانت مطابق ترب حین ثبت با ثبت‌کننده توافق و قفل می‌شود (پیش‌فرض: بدون پورسانت فروش = مدل ترب) و در محاسبات فروش لحاظ می‌شود. تسویهٔ کالا به قیمت انبار است و قیمت فروش فروشگاه در میز کالا نمایش داده می‌شود. تا ACTIVE شدن، عرضهٔ فروشگاه مجاز نیست.'
+          : 'Partner-store registrations (Torob-style) — Message 43: every store registers with a business license and must pass all four national verifications; the Torob-model commission is agreed at registration and locked, then included in sale calculations. Settlement is at warehouse price; the store retail price is displayed on the goods desk.'}
+      </p>
+
+      {totals && (
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Card><CardContent className="p-3"><p className="text-[10px] text-muted-foreground">{isFa ? 'فروش ثبت‌شدهٔ فروشگاه‌ها' : 'Recorded sales'}</p><p className="ltr-num text-sm font-extrabold" dir="ltr">{money(totals.salesAmount, lang)}</p></CardContent></Card>
+          <Card><CardContent className="p-3"><p className="text-[10px] text-muted-foreground">{isFa ? 'تسویه به قیمت انبار' : 'Warehouse settlement'}</p><p className="ltr-num text-sm font-extrabold" dir="ltr">{money(totals.warehouseAmount, lang)}</p></CardContent></Card>
+          <Card><CardContent className="p-3"><p className="text-[10px] text-muted-foreground">{isFa ? 'پورسانت دریافتی از فروشگاه‌ها' : 'Commission earned'}</p><p className="ltr-num text-sm font-extrabold text-primary" dir="ltr">{money(totals.commission, lang)}</p></CardContent></Card>
+          <Card><CardContent className="p-3"><p className="text-[10px] text-muted-foreground">{isFa ? 'تعداد فروش ثبت‌شده' : 'Sale entries'}</p><p className="text-sm font-extrabold">{faDigits(String(totals.salesCount))}</p></CardContent></Card>
+        </div>
+      )}
+
+      {!rows ? (
+        <div className="mt-10 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+      ) : rows.length === 0 ? (
+        <p className="mt-8 text-center text-sm text-muted-foreground">{isFa ? 'هنوز درخواست ثبت فروشگاهی ثبت نشده است.' : 'No store registrations yet.'}</p>
+      ) : (
+        <div className="mt-3 grid gap-3">
+          {rows.map((r) => {
+            const allVerified = r.verify.mojavez && r.verify.shahkar && r.verify.neshani && r.verify.tax;
+            return (
+              <Card key={r.id}>
+                <CardContent className="space-y-2.5 p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><StoreIcon className="h-4.5 w-4.5" /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold">{r.storeName} <span className="ltr-num text-[10px] font-normal text-muted-foreground" dir="ltr">({r.code})</span></p>
+                      <p className="text-[10px] text-muted-foreground">{r.ownerName} · {r.city} · <span className="ltr-num" dir="ltr">{r.mobile}</span> · {r.licenseType} <span className="ltr-num" dir="ltr">{r.licenseNumber}</span></p>
+                    </div>
+                    <Badge variant={r.status === 'ACTIVE' ? 'default' : r.status === 'REJECTED' ? 'destructive' : 'secondary'}>{PS_STATUS_FA[r.status] ?? r.status}</Badge>
+                  </div>
+
+                  {/* مراحل احراز هویت اجباری — با لینک مستقیم سایت‌ها */}
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {PS_VERIFY_SITES.map((v) => {
+                      const ok = r.verify[v.key];
+                      return (
+                        <label key={v.key} className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/[0.03] px-2.5 py-1.5 text-[11px]">
+                          <input
+                            type="checkbox"
+                            checked={ok}
+                            disabled={busy === r.id}
+                            onChange={(e) => patch(r.id, { [`verify${v.key.charAt(0).toUpperCase()}${v.key.slice(1)}`]: e.target.checked }, isFa ? 'وضعیت احراز بروزرسانی شد' : 'Verification updated')}
+                            className="h-3.5 w-3.5 accent-[hsl(var(--primary))]"
+                          />
+                          <a href={v.href} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-bold text-primary hover:underline">{isFa ? v.fa : v.en}</a>
+                          {ok ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : <XCircle className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40" />}
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  {/* پورسانت مطابق ترب — حین ثبت با ثبت‌کننده توافق می‌شود */}
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary/50 p-2.5">
+                    <span className="text-[11px] font-bold">{isFa ? 'پورسانت توافق‌شده (مدل ترب):' : 'Agreed commission (Torob model):'}</span>
+                    <Input
+                      dir="ltr"
+                      className="ltr-num h-7 w-24 text-start text-[11px]"
+                      placeholder="0"
+                      value={commissionEdit[r.id] ?? String(r.commissionPct)}
+                      onChange={(e) => setCommissionEdit((p) => ({ ...p, [r.id]: e.target.value }))}
+                    />
+                    <span className="text-[11px]">٪</span>
+                    <Button
+                      size="sm" variant="outline" className="h-7 text-[11px]"
+                      disabled={busy === r.id}
+                      onClick={() => {
+                        const v = parseFloat(commissionEdit[r.id] ?? String(r.commissionPct));
+                        if (!Number.isFinite(v) || v < 0 || v > 50) { toast.error(isFa ? 'درصد نامعتبر (۰ تا ۵۰)' : 'Invalid percent'); return; }
+                        patch(r.id, { commissionPct: v }, isFa ? 'پورسانت توافق و قفل شد — در محاسبات لحاظ می‌شود' : 'Commission agreed & locked');
+                      }}
+                    >
+                      <ReceiptText className="h-3.5 w-3.5" />
+                      {isFa ? 'ثبت توافق' : 'Agree'}
+                    </Button>
+                    {r.commissionAgreedAt && <Badge variant="outline" className="text-[9px]">{isFa ? 'قفل‌شده' : 'locked'}</Badge>}
+                    <span className="text-[10px] text-muted-foreground">{isFa ? 'پیش‌فرض صفر = مدل ترب (بدون پورسانت فروش)' : 'default 0 = Torob model (no sales commission)'}</span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={busy === r.id} onClick={() => patch(r.id, { status: 'ID_CHECK' }, isFa ? 'مرحلهٔ احراز هویت هویتی' : 'Updated')}>
+                      {isFa ? 'احراز هویت هویتی' : 'ID check'}
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={busy === r.id} onClick={() => patch(r.id, { status: 'LICENSE_CHECK' }, isFa ? 'مرحلهٔ استعلام جواز' : 'Updated')}>
+                      {isFa ? 'استعلام جواز' : 'License check'}
+                    </Button>
+                    <Button
+                      size="sm" className="h-7 text-[11px]" disabled={busy === r.id || !allVerified}
+                      title={!allVerified ? (isFa ? 'تا تأیید هر چهار سایت احراز هویت مجاز نیست' : 'All four verifications required') : ''}
+                      onClick={() => patch(r.id, { status: 'ACTIVE' }, isFa ? 'فروشگاه فعال شد — عرضهٔ کالا آغاز شد' : 'Activated')}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {isFa ? 'فعال‌سازی همکاری' : 'Activate'}
+                    </Button>
+                    {r.status !== 'REJECTED' && (
+                      <Button size="sm" variant="destructive" className="h-7 text-[11px]" disabled={busy === r.id}
+                        onClick={() => {
+                          const reason = window.prompt(isFa ? 'دلیل رد درخواست:' : 'Rejection reason:');
+                          if (!reason) return;
+                          patch(r.id, { status: 'REJECTED', rejectReason: reason }, isFa ? 'درخواست رد شد' : 'Rejected');
+                        }}
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                        {isFa ? 'رد' : 'Reject'}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" className="h-7 text-[11px]" disabled={busy === r.id} onClick={() => patch(r.id, { active: !r.active }, isFa ? 'وضعیت تغییر کرد' : 'Updated')}>
+                      {r.active ? (isFa ? 'غیرفعال' : 'Disable') : (isFa ? 'فعال' : 'Enable')}
+                    </Button>
+                    {r.status === 'ACTIVE' && (
+                      <Button size="sm" variant="outline" className="h-7 gap-1 text-[11px]" onClick={() => setSaleFor(r)}>
+                        <TrendingUp className="h-3.5 w-3.5" />
+                        {isFa ? 'ثبت فروش' : 'Record sale'}
+                      </Button>
+                    )}
+                  </div>
+                  {r.status === 'REJECTED' && r.rejectReason && <p className="text-[10px] text-red-600">{isFa ? 'دلیل رد:' : 'Reason:'} {r.rejectReason}</p>}
+                  {r.salesRecent.length > 0 && (
+                    <p className="text-[10px] leading-5 text-muted-foreground">
+                      {isFa ? 'آخرین فروش‌ها:' : 'Recent sales:'}{' '}
+                      {r.salesRecent.map((s) => `${money(s.amount, lang)}${s.commission > 0 ? ` (${isFa ? 'پورسانت' : 'comm.'} ${money(s.commission, lang)})` : ''}`).join(' · ')}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* دیالوگ ثبت فروش فروشگاه همکار — پورسانت توافق‌شده خودکار محاسبه می‌شود */}
+      {saleFor && (
+        <Dialog open onOpenChange={(v) => { if (!v) setSaleFor(null); }}>
+          <DialogContent className="glass glass-card max-w-sm">
+            <DialogHeader>
+              <DialogTitle>{isFa ? `ثبت فروش — ${saleFor.storeName}` : 'Record store sale'}</DialogTitle>
+              <DialogDescription className="text-start text-[11px] leading-5">
+                {isFa
+                  ? `مبلغ فروش = قیمت فروش نمایش‌داده‌شده؛ تسویهٔ فروشگاه به قیمت انبار. پورسانت توافق‌شدهٔ ${saleFor.commissionPct}٪ خودکار محاسبه می‌شود.`
+                  : `Sale amount = displayed retail price; store settles at warehouse price. The agreed ${saleFor.commissionPct}% commission is computed automatically.`}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-2.5">
+              <div className="grid gap-1.5">
+                <Label>{isFa ? 'مبلغ فروش (تومان) *' : 'Sale amount (Toman) *'}</Label>
+                <Input dir="ltr" className="ltr-num text-start" value={saleAmount} onChange={(e) => setSaleAmount(e.target.value)} placeholder="0" />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>{isFa ? 'تسویه به قیمت انبار (تومان)' : 'Warehouse settlement (Toman)'}</Label>
+                <Input dir="ltr" className="ltr-num text-start" value={saleWarehouse} onChange={(e) => setSaleWarehouse(e.target.value)} placeholder="0" />
+              </div>
+              <Button className="w-full font-bold" disabled={busy === saleFor.id} onClick={addSale}>
+                {busy === saleFor.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <TrendingUp className="h-4 w-4" />}
+                {isFa ? 'ثبت فروش + محاسبهٔ پورسانت' : 'Record sale + commission'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

@@ -1,0 +1,142 @@
+'use client';
+
+// ─── پیام ۴۳ (۱۴۰۵/۱۰/۰۶): استعلام قیمت روز — متن مالک + دکمهٔ استعلام کنار هر کالا و خدمت ──
+// «بدلیل نوسانات بازار، قیمت ها بروز نمیباشند، بوسیله دکمه ی استعلام میتوانید
+//  از قیمت های روز مطلع شوید.»
+import { useEffect, useState } from 'react';
+import { Loader2, SearchCheck, TrendingUp, Clock3 } from 'lucide-react';
+import { useAs } from './store';
+import { t } from './i18n';
+import { money, faDigits } from './util';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Separator } from '@/components/ui/separator';
+
+interface InquiryResult {
+  ok: boolean;
+  kind?: 'PRODUCT' | 'SERVICE';
+  message?: string;
+  nameFa?: string;
+  nameEn?: string;
+  priceToday?: number | null;
+  basePrice?: number;
+  marketRefPrice?: number | null;
+  refSource?: string | null;
+  marginPct?: number;
+  baseRate?: number;
+  currency?: string;
+  isMisc?: boolean;
+  percentValue?: number | null;
+  factors?: { week: number; hour: number; day: number };
+  markupPct?: number;
+  stampFa?: string;
+  disclaimer?: string;
+}
+
+/** ردیف متن نوسان بازار + دکمهٔ استعلام — کنار هر کالا و خدمت (دستور مالک) */
+export function InquiryNoteButton({ productKey, serviceKey }: { productKey?: string; serviceKey?: string }) {
+  const { lang } = useAs();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="flex items-start gap-2">
+        <p className="flex-1 text-[10px] leading-4 text-muted-foreground">{t('inquiryNote', lang)}</p>
+        <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1 px-2 text-[11px] font-bold" onClick={() => setOpen(true)}>
+          <SearchCheck className="h-3.5 w-3.5" />
+          {t('inquiryBtn', lang)}
+        </Button>
+      </div>
+      {open && <InquiryDialog productKey={productKey} serviceKey={serviceKey} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function InquiryDialog({ productKey, serviceKey, onClose }: { productKey?: string; serviceKey?: string; onClose: () => void }) {
+  const { lang } = useAs();
+  const fa = lang === 'fa';
+  const [data, setData] = useState<InquiryResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const q = productKey
+      ? `productKey=${encodeURIComponent(productKey)}`
+      : `serviceKey=${encodeURIComponent(serviceKey ?? '')}`;
+    fetch(`/api/price-inquiry?${q}`)
+      .then((r) => r.json())
+      .then((d: InquiryResult) => {
+        if (d?.ok) setData(d);
+        else setError(d?.message ?? t('inquiryFail', fa ? 'fa' : 'en'));
+      })
+      .catch(() => setError(t('inquiryFail', fa ? 'fa' : 'en')));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productKey, serviceKey]);
+
+  const cur = data?.currency === 'USD' ? ' $' : ' تومان';
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="glass glass-card max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SearchCheck className="h-5 w-5 text-primary" />
+            {t('inquiryTitle', lang)}
+          </DialogTitle>
+          <DialogDescription className="text-start leading-6 pt-1">
+            {data ? (fa ? data.nameFa : data.nameEn ?? '') : ''}
+          </DialogDescription>
+        </DialogHeader>
+        {error && <p className="rounded-lg bg-red-500/10 p-3 text-xs text-red-600">{error}</p>}
+        {!data && !error && (
+          <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" />
+            {t('loading', lang)}
+          </div>
+        )}
+        {data && (
+          <div className="grid gap-3">
+            {data.kind === 'PRODUCT' && (
+              <>
+                <p className="flex items-center justify-between rounded-xl bg-primary/10 px-3 py-2.5 text-sm">
+                  <span className="font-bold">{t('inquiryGoodsToday', lang)}</span>
+                  <b className="ltr-num text-base text-primary" dir="ltr">{money(data.priceToday ?? 0, lang)}</b>
+                </p>
+                {data.marketRefPrice != null && data.marketRefPrice > 0 && (
+                  <p className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1"><TrendingUp className="h-3.5 w-3.5" />{t('inquiryRef', lang)}</span>
+                    <span className="ltr-num" dir="ltr">{money(data.marketRefPrice, lang)}{cur}{data.marginPct ? ` (+${faDigits(String(Math.round(data.marginPct)))}٪)` : ''}</span>
+                  </p>
+                )}
+                {data.refSource && <p className="text-[10px] leading-4 text-muted-foreground/80">{data.refSource}</p>}
+                <p className="text-[11px] leading-5 text-muted-foreground">{t('inquiryFinalNote', lang)}</p>
+              </>
+            )}
+            {data.kind === 'SERVICE' && (
+              <>
+                {data.priceToday != null ? (
+                  <p className="flex items-center justify-between rounded-xl bg-primary/10 px-3 py-2.5 text-sm">
+                    <span className="font-bold">{t('inquiryServiceToday', lang)}</span>
+                    <b className="ltr-num text-base text-primary" dir="ltr">{money(data.priceToday, lang)}{cur}</b>
+                  </p>
+                ) : (
+                  <p className="rounded-xl bg-amber-500/10 px-3 py-2.5 text-xs leading-5 text-amber-700 dark:text-amber-300">
+                    {t('inquiryExpertPriced', lang)}
+                  </p>
+                )}
+                <p className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{t('baseRate', lang)}</span>
+                  <span className="ltr-num" dir="ltr">{money(data.baseRate ?? 0, lang)}{cur}</span>
+                </p>
+                <p className="text-[11px] leading-5 text-muted-foreground">{t('inquiryServiceNote', lang)}</p>
+              </>
+            )}
+            <Separator />
+            <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground/80">
+              <Clock3 className="h-3 w-3" />
+              {t('inquiryStamp', lang)}: {data.stampFa ? faDigits(data.stampFa) : '—'}
+            </p>
+            <p className="text-[10px] leading-4 text-muted-foreground/80">{data.disclaimer ?? t('inquiryNote', lang)}</p>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -15,7 +15,7 @@ import { formatJalaliTime } from '@/lib/jalali';
 import {
   InventoryTab, StoresTab, WarehousesTab, DailyPricesTab,
   InvoiceStagesTab, CoordinationTab, AuditTab, AssistantTab, ProposalsTab,
-  PriceToolsTab,
+  PriceToolsTab, PartnerStoresTab,
 } from './AdminExtra';
 import { SgTab } from './AdminSg'; // سفارش‌گیر (SG) v0.2
 import { SG_BANK_ACCOUNTS } from '@/lib/sg'; // پیام ۴۱ — حساب‌های ملی/مهر برای انتخاب مقصد واریز
@@ -45,7 +45,7 @@ function patch<T = { ok: boolean }>(url: string, body: unknown) {
 type Tab =
   | 'dashboard' | 'orders' | 'payments' | 'funds' | 'productOrders' | 'referrals' | 'partners' | 'geo' | 'workers'
   | 'reports' | 'settings' | 'inventory' | 'stores' | 'warehouses' | 'daily'
-  | 'proposals' | 'stages' | 'coordination' | 'audit' | 'assistant' | 'sg' | 'prices';
+  | 'proposals' | 'stages' | 'coordination' | 'audit' | 'assistant' | 'sg' | 'prices' | 'partnerStores';
 
 const TABS: { id: Tab; label: string; ownerOnly?: boolean }[] = [
   { id: 'dashboard', label: 'داشبورد' },
@@ -62,6 +62,7 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean }[] = [
   { id: 'coordination', label: 'هماهنگی‌ها' },
   { id: 'audit', label: 'حسابدار هوشمند' },
   { id: 'inventory', label: 'موجودی کالا' },
+  { id: 'partnerStores', label: 'فروشگاه‌های همکار' }, // پیام ۴۳ — ثبت فروشگاه برای عرضهٔ کالا (مانند ترب)
   { id: 'prices', label: 'بروزرسانی قیمت', ownerOnly: true }, // پیام ۴۱ — جستجوگر/محاسبه‌گر پلن ۲٫۱
   { id: 'stores', label: 'فروشگاه‌ها' },
   { id: 'warehouses', label: 'انبارها' },
@@ -149,6 +150,7 @@ export default function Admin() {
         {tab === 'reports' && <ReportsTab />}
         {tab === 'settings' && session.role === 'OWNER' && <SettingsTab />}
         {tab === 'inventory' && <InventoryTab lang={lang} />}
+        {tab === 'partnerStores' && <PartnerStoresTab lang={lang} />}
         {tab === 'prices' && session.role === 'OWNER' && <PriceToolsTab lang={lang} />}
         {tab === 'stores' && <StoresTab lang={lang} />}
         {tab === 'warehouses' && <WarehousesTab lang={lang} />}

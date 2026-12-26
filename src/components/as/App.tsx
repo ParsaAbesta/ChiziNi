@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ThemeProvider } from 'next-themes';
-import { Zap, Moon, Sun, Languages, Menu, X, MoreHorizontal, Globe2, ShoppingBag, Sparkles, FileText, ChevronRight } from 'lucide-react';
+import { Zap, Moon, Sun, Languages, Menu, X, MoreHorizontal, Globe2, ShoppingBag, Sparkles, FileText, ChevronRight, ShieldCheck, BadgeCheck } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useAs, type View } from './store';
 import { t } from './i18n';
@@ -22,6 +22,9 @@ import Admin from './Admin';
 import Hamkar from './Hamkar'; // v1.0.1 — پنل همکار/معرف
 // پیام ۳۳: چت‌بات «پشتیبانی هوشمند» به‌کلی از سایت حذف شد (حذف دخالت هوش مصنوعی به دستور مالک)
 import GetAppButton from './GetApp';
+import PartnerStores from './PartnerStores'; // پیام ۴۳ — ثبت فروشگاه همکار (مانند ترب)
+import Trust from './Trust'; // پیام ۴۳ — نمادها و اعتماد (اینماد و…)
+import { Badge } from '@/components/ui/badge';
 import { MIZKALA_PUBLIC_ENABLE, OWN_PUBLIC_ENABLE } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -50,6 +53,7 @@ function NavButtons({ lang, view, setView, onPick, className }: { lang: 'fa' | '
     { key: 'track', label: t('navTrack', lang) },
     { key: 'help', label: t('navHelp', lang) },
     { key: 'join', label: t('navJoin', lang) },
+    { key: 'stores', label: t('navStores', lang) }, // پیام ۴۳ — ثبت فروشگاه برای همکاری (مانند ترب)
     { key: 'hamkar', label: lang === 'fa' ? 'پنل همکار' : 'Partner panel' }, // v1.0.1
     { key: 'contact', label: t('navContact', lang) },
     // پیام ۲۶: ورود ادمین/مالک از برنامهٔ مشتری حذف شد — پنل فقط از مسیر مستقیم /admin (خارج از اپ مشتری)
@@ -261,7 +265,7 @@ function Header() {
 }
 
 function Footer() {
-  const { lang, edition } = useAs();
+  const { lang, edition, setView } = useAs();
   const [phone, setPhone] = useState('09014700109');
   const [version, setVersion] = useState('');
 
@@ -315,6 +319,29 @@ function Footer() {
           <a href={`tel:${phone}`} className="ltr-num block text-primary font-bold leading-6 hover:underline" dir="ltr">{fmtPhone(phone)}</a>
           <p className="text-muted-foreground leading-6 mt-1" dir="ltr">info@chizini.ir</p>
           <p className="text-xs text-muted-foreground/70 mt-2">{t('footerLangs', lang)}</p>
+        </div>
+      </div>
+      {/* پیام ۴۳ (۱۴۰۵/۱۰/۰۶): نمادها و اعتماد — اینماد و ساماندهی در حال دریافت؛ بدون نمایش نماد جعلی */}
+      <div className="mx-auto max-w-6xl px-4 pb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold text-muted-foreground">{t('trustTitle', lang)}:</span>
+          <button
+            onClick={() => setView('trust')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {t('trustInamad', lang)}
+            <Badge variant="outline" className="h-4 border-amber-500/50 px-1 text-[9px]">{t('trustInamadState', lang)}</Badge>
+          </button>
+          <button
+            onClick={() => setView('trust')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
+          >
+            <BadgeCheck className="h-3.5 w-3.5" />
+            {t('trustSamandehi', lang)}
+            <Badge variant="outline" className="h-4 border-sky-500/50 px-1 text-[9px]">{t('trustInamadState', lang)}</Badge>
+          </button>
+          <button onClick={() => setView('stores')} className="text-[11px] font-bold text-primary hover:underline">{t('navStores', lang)}</button>
         </div>
       </div>
     </footer>
@@ -400,7 +427,7 @@ export default function AsApp({ initialView }: { initialView?: View } = {}) {
   // store.setView هر نما ورودی خودش را دارد؛ اینجا popstate همان نما را بازیابی می‌کند.
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
-      const valid: View[] = ['home', 'services', 'sg', 'products', 'own', 'market', 'invest', 'fund', 'order', 'track', 'help', 'contact', 'join', 'admin', 'hamkar'];
+      const valid: View[] = ['home', 'services', 'sg', 'products', 'own', 'market', 'invest', 'fund', 'order', 'track', 'help', 'contact', 'join', 'admin', 'hamkar', 'stores', 'trust'];
       const st = e.state as { cnView?: View } | null;
       const fromHash = (window.location.hash || '').replace(/^#/, '') as View;
       const v = st?.cnView && valid.includes(st.cnView) ? st.cnView : valid.includes(fromHash) ? fromHash : null;
@@ -457,6 +484,9 @@ export default function AsApp({ initialView }: { initialView?: View } = {}) {
           {view === 'help' && <Help />}
           {view === 'join' && <Join />}
           {view === 'hamkar' && <Hamkar />}
+          {/* پیام ۴۳ — ثبت فروشگاه همکار (مانند ترب) + نمادها و اعتماد */}
+          {view === 'stores' && <PartnerStores />}
+          {view === 'trust' && <Trust />}
           {view === 'contact' && <Contact />}
           {view === 'admin' && <Admin />}
         </main>

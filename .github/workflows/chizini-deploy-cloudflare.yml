@@ -191,6 +191,13 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node scripts/seed_sg_v0.2.mjs
 
+      # پیام ۴۳ (۱۴۰۵/۱۰/۰۶): شبکهٔ تأمین (انبارها/تأمین‌کنندگان/واردکنندگان) + تکمیل موجودی
+      # میز کالا از قیمت انبار ثبت‌شده (بدون عدد ساختگی) — idempotent و یک‌بارمصرف برای تکمیل موجودی
+      - name: Apply msg43 supply network & warehouse stock fill
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node scripts/seed_p43_supply_14051006.mjs
+
       # میز خدمات/میز کالا (v1.2) — حذف‌شده در پیام ۳۳: seed_p25 (خدمات آچاره، active:true بازنویسی می‌کرد)
       # و seed_p26 (کالای افق) هر دیپلوی داده را به عقب برمی‌گرداند؛ به توضیح بالا مراجعه شود.
 
