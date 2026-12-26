@@ -9,20 +9,23 @@ import { cachedJson, cacheHeaders } from '@/lib/edgeCache';
 export const dynamic = 'force-dynamic';
 
 /** فهرست میز محصولات — دو بخش: نرم‌افزار (SOFTWARE) و کالا (GOODS)
- *  پلن ۱۹ (۱۴۰۵/۰۹/۲۷) — پلن جدید قیمت میز کالا:
- *  • پایهٔ فروش هر کالا = «مرجع بازار (دیجی‌کالا و…) − ۱٬۰۰۰ تومان» — فقط افزایش قیمت لحاظ می‌شود، کاهش هرگز
- *  • «لیست بروزترین قیمت بروزترین انبارها» برای هر کالا نمایش داده می‌شود
- *  • «موجودی فقط از بروزترین موجودی انبارها» — عدد موجودی از تازه‌ترین استعلام انبار
- *  • تأمین موجودی از ارزان‌ترین انبار/تأمین‌کننده (قیمت توافقی محرمانه — فقط پنل ادمین)
- *  • افزودنی پرداخت = سهم کارشناس (۱۶٫۵–۲۰٪+) + افزایش قیمت پلتفرم (۱۰–۱۶٫۵٪)
- *    + هزینهٔ ارسال و بسته‌بندی (پیک) — فقط در صفحهٔ پرداخت
- *  فقط قیمت‌های تازه (از ۱۴۰۵/۰۸/۱۰ = ۲۰۲۶/۱۱/۰۱ به بعد) نمایش داده می‌شوند.
- *  پیام ۳۰ (سرعت): کش درون-isolate (۲ دقیقه) + کش لبهٔ s-maxage=120/SWR=3600 + fallback lastGood */
+ *  پیام ۴۲ (۱۴۰۵/۱۰/۰۵) — قاعدهٔ جدید مالک:
+ *  • موجودی‌های قبلی وابسته به فروشگاه‌ها حذف شد (مهاجرت MIZKALA_MSG42_14051005)
+ *  • «موجودی میز کالا فقط از انبارها تأمین شود» — عدد موجودی فقط از تازه‌ترین استعلام انبار
+ *    می‌آید (ارزان‌ترین انبارها مرجع تأمین داخلی‌اند)؛ بدون استعلام انبار ← موجودی صفر («سفارشی»)
+ *  • «قیمت تمامی اقلام و کالاها ۲۵٪ افزایش یابد و سپس به میز کالا افزوده شود» —
+ *    قیمت ثبت‌شدهٔ هر قلم = کف نمایشی (+۲۵٪ انباری) و هرگز کاهش نمی‌یابد؛
+ *    رصد مرجع بازار (refPrice × (۱ + حاشیهٔ شفاف ۵–۸٪)) فقط برای افزایش است.
+ *  • هزینهٔ ارسال و بسته‌بندی (پیک) فقط در صفحهٔ پرداخت اعمال می‌شود.
+ *  فقط قیمت‌های تازه (از ۱۴۰۵/۰۸/۱۰ = ۲۰۲۶/۱۱/۰۱ به بعد) نمایش داده می‌شوند؛ مهر تازگی در هر بوت.
+ *  پرده: تا مهاجرت ۴۲ کامل نشده، هیچ قیمت/موجودی‌ای عمومی نمی‌شود.
+ *  سرعت: کش درون-isolate (۲ دقیقه) + کش لبهٔ s-maxage=120/SWR=3600 + fallback lastGood */
 export async function GET() {
   const s = await getSettings();
 
   // پیام ۲۱: کلید موقت — تا تأیید قیمت‌ها هیچ موجودی و قیمتی به نمایش عمومی نمی‌رود
-  if (!MIZKALA_PUBLIC_ENABLE) {
+  // پیام ۴۲: تا مهاجرت انباری (+۲۵٪ و پاک‌سازی فروشگاه‌محور) کامل نشده، میز کالا بسته می‌ماند
+  if (!MIZKALA_PUBLIC_ENABLE || s.MIZKALA_MSG42_14051005 !== '1') {
     return NextResponse.json({
       enabled: false,
       products: [],
@@ -33,7 +36,9 @@ export async function GET() {
         freshFromIso: s.PRICE_FRESH_FROM,
         freshFromJalali: freshCutoffLabel(s.PRICE_FRESH_FROM),
       },
-      notice: 'میز کالا موقتاً تا تأیید قیمت‌ها غیرفعال است — به‌زودی با قیمت‌های تأییدشده افتتاح می‌شود.',
+      notice: MIZKALA_PUBLIC_ENABLE
+        ? 'میز کالا در حال به‌روزرسانی قیمت‌ها (+۲۵٪) و اتصال موجودی به انبارها است — به‌زودی افتتاح می‌شود.'
+        : 'میز کالا موقتاً تا تأیید قیمت‌ها غیرفعال است — به‌زودی با قیمت‌های تأییدشده افتتاح می‌شود.',
     });
   }
 
@@ -43,7 +48,7 @@ export async function GET() {
       const minInvoice = parseInt(s.MIN_INVOICE_AMOUNT || '5000000', 10) || 5000000;
       const courierSmall = parseInt(s.COURIER_FEE_SMALL || '250000', 10) || 250000;
       const courierHeavy = parseInt(s.COURIER_FEE_HEAVY || '750000', 10) || 750000;
-      // پلن ۱۹: فروش کالا = مرجع بازار − ۱٬۰۰۰ تومان (فقط افزایش)
+      // پیام ۴۲: کف قیمت = قیمت ثبت‌شدهٔ +۲۵٪ انباری؛ رصد مرجع فقط برای افزایش
 
       const rows = await db.product.findMany({
         where: { active: true, priceStatus: { not: 'FROZEN' } },
@@ -93,17 +98,18 @@ export async function GET() {
 
         const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate }, policy, cutoff);
         const sellBase = gsb.base;
-        // موجودی فقط از بروزترین استعلام انبار (fallback: موجودی ثبت‌شدهٔ کالا)
-        const stock = policy.freshestStock ?? p.stock;
+        // پیام ۴۲: موجودی فقط از بروزترین استعلام انبار — بدون استعلام انبار موجودی صفر است
+        // (عدد ثبت‌شدهٔ قدیمی کالا دیگر به نمایش عمومی نمی‌رود)
+        const stock = policy.freshestStock ?? 0;
         const courierFee = courierFeeFor(p.category, p.section, courierSmall, courierHeavy);
 
         products.push({
           ...p,
-          price: sellBase, // پایهٔ فروش = میانهٔ مرجع + حاشیهٔ شفاف (پلن ۲٫۱)
+          price: sellBase, // کف +۲۵٪ انباری — رصد مرجع فقط صعودی (پیام ۴۲)
           priceRule: gsb.rule || PRICE_RULE_MARKET_UNDERCUT,
-          marketRefPrice: gsb.marketRef, // میانهٔ مرجع ملاک امروز (شفافیت پلن ۲٫۱)
-          marginPct: gsb.marginPct, // حاشیهٔ شفاف اعمال‌شده (٪)
-          stock, // موجودی فقط از بروزترین استعلام انبار (fallback: موجودی ثبت‌شدهٔ کالا)
+          marketRefPrice: gsb.marketRef, // مرجع تازهٔ بازار ملاک افزایش (شفافیت)
+          marginPct: gsb.marginPct, // حاشیهٔ شفاف اعمال‌شده روی مرجع (٪)
+          stock, // موجودی فقط از بروزترین استعلام انبار (پیام ۴۲) — بدون استعلام ← صفر
           stockSource: policy.freshestStockWarehouse, // نام انبار بروزترین موجودی
           stockDate: policy.freshestStockAt,
           offersCount: policy.storeCount, // تعداد فروشگاه‌های معتبر مقایسه‌شده

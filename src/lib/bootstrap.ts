@@ -81,44 +81,41 @@ export async function ensureBootstrap(): Promise<void> {
       }).catch(() => undefined);
     }
 
-    // ۵) پلن ۱۹ — هم‌ترازسازی قیمت میز کالا در «هر» راه‌اندازی (بدون پرچم یک‌بارمصرف):
-    //    seedهای هر دیپلوی قیمت‌ها را بازنویسی می‌کنند؛ این گام پس از هر بوت، قیمت هر کالای
-    //    دارای مرجع تازه را دقیقاً با قاعدهٔ مالک «مرجع بازار − ۱٬۰۰۰ تومان» هم‌تراز می‌کند
-    //    (از جمله اصلاح اقلام بالاتر از مرجع و فعال‌سازی اقلام در انتظار تأیید).
-    //    پس از این هم‌ترازسازی، اتوماسیون ترمینال بازار با گوهٔ به بالا ادامه می‌دهد:
-    //    افزایش‌ها اعمال، کاهش‌ها نادیده گرفته می‌شوند. ایدمپوتنت — در نبود تغییر، بی‌عمل است.
+    // ۵) پیام ۴۲ (۱۴۰۵/۱۰/۰۵) — هم‌ترازسازی صعودی قیمت میز کالا در «هر» راه‌اندازی:
+    //    قیمت ثبت‌شدهٔ کالا = کف نمایشی (حاصل +۲۵٪ انباری پیام ۴۲) و هرگز کاهش نمی‌یابد؛
+    //    اگر مرجع تازهٔ بازار بالاتر از کف باشد (مرجع × (۱ + حاشیهٔ شفاف ۵–۸٪))،
+    //    قیمت فقط به همان اندازه بالا می‌رود. کاهش مرجع هرگز قیمت را پایین نمی‌کشد.
+    //    ایدمپوتنت — در نبود افزایش واقعی، بی‌عمل است.
     {
       const cutoff2 = freshCutoffJalaliKey(s.PRICE_FRESH_FROM || PRICE_FRESH_FROM_DEFAULT);
-      const undercut2 = Math.max(0, parseInt(s.GOODS_MARKET_UNDERCUT || '1000', 10) || 1000);
+      const marginPct2 = Math.min(
+        Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
+        parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
+      );
       const goods2 = await db.product.findMany({
         where: { active: true, section: 'GOODS', priceStatus: { not: 'FROZEN' } },
-        select: { id: true, price: true, refPrice: true, priceDate: true, priceRule: true, priceStatus: true },
+        select: { id: true, price: true, refPrice: true, priceDate: true },
       });
       const today2 = priceStamp();
-      let fixed = 0, flagged = 0;
+      let raised = 0;
       for (const p of goods2) {
         if (!p.refPrice || p.refPrice <= 0) continue;
         if (!isPriceFresh(p.priceDate, cutoff2)) continue;
-        const target = Math.max(1000, Math.round((p.refPrice - undercut2) / 1000) * 1000);
-        const needPrice = target !== p.price;
-        const needStatus = p.priceStatus !== 'ACTIVE';
-        if (needPrice || needStatus) {
+        const target = Math.max(p.price, Math.round((p.refPrice * (1 + marginPct2 / 100)) / 1000) * 1000);
+        if (target !== p.price) {
           await db.product.update({
             where: { id: p.id },
-            data: { price: target, priceRule: 'PLAN19-MARKET-UNDERCUT', priceDate: today2, priceUpdatedAt: new Date(), priceStatus: 'ACTIVE' },
+            data: { price: target, priceDate: today2, priceUpdatedAt: new Date(), priceStatus: 'ACTIVE' },
           });
-          fixed += 1;
-        } else if (p.priceRule !== 'PLAN19-MARKET-UNDERCUT') {
-          await db.product.update({ where: { id: p.id }, data: { priceRule: 'PLAN19-MARKET-UNDERCUT' } });
-          flagged += 1;
+          raised += 1;
         }
       }
-      if (fixed > 0) {
+      if (raised > 0) {
         await db.activityLog.create({
           data: {
             actor: 'SYSTEM',
-            action: 'هم‌ترازسازی قیمت میز کالا — قاعدهٔ «مرجع بازار − ۱٬۰۰۰ تومان»',
-            detail: `${fixed} کالا هم‌تراز شد | ${flagged} قلم فقط قاعده‌دار شد | نسخه: v1.3.3`,
+            action: 'هم‌ترازسازی صعودی قیمت میز کالا — پیام ۴۲ (کف +۲۵٪ انباری، مرجع فقط برای افزایش)',
+            detail: `${raised} کالا رو به بالا هم‌آهنگ شد | نسخه: v1.6.0`,
           },
         }).catch(() => undefined);
       }
@@ -238,6 +235,71 @@ export async function ensureBootstrap(): Promise<void> {
       }).catch(() => undefined);
     }
 
+    // ۶ب) پیام ۴۲ (۱۴۰۵/۱۰/۰۵) — مهاجرت یک‌بارمصرف میز کالا (دستور مالک):
+    //    ۱) «موجودی‌های قبلی میز کالا که وابسته به فروشگاه‌ها بود حذف کن» —
+    //       همهٔ پیشنهادهای سمت فروشگاه (STORE) پاک می‌شوند؛ فقط استعلام‌های انبار می‌مانند.
+    //    ۲) «موجودی میز کالا فقط از انبارها (ارزان‌ترین انبارها، بروزترین کالاها) تأمین شود» —
+    //       عدد موجودی ثبت‌شدهٔ قدیمی هر کالا صفر می‌شود؛ موجودی واقعی فقط از تازه‌ترین
+    //       استعلام انبار خوانده می‌شود (policy.freshestStock در API).
+    //    ۳) «قیمت تمامی اقلام و کالاها ۲۵٪ افزایش یابد و سپس به میز کالا افزوده شود» —
+    //       قیمت نمایشی هر قلم (مرجع تازه × (۱ + حاشیهٔ شفاف) در نبود مرجع، قیمت ثبت‌شده)
+    //       یک‌بار ۲۵٪ افزایش یافته و به‌عنوان کف قیمت جدید ثبت می‌شود؛
+    //       قیمت هرگز زیر این کف نمایش داده نمی‌شود (گوهٔ به بالا در همهٔ موتورها).
+    //    پرچم: MIZKALA_MSG42_14051005 — پس از تکمیل، میز کالا با قاعدهٔ جدید افتتاح می‌شود.
+    if (s.MIZKALA_MSG42_14051005 !== '1') {
+      const today42 = priceStamp();
+      const marginPct42 = Math.min(
+        Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
+        parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
+      );
+      // ۱) حذف موجودی‌های وابسته به فروشگاه‌ها — همهٔ رکوردهای STORE (فعال و غیرفعال)
+      const delStores = await db.productOffer.deleteMany({ where: { side: 'STORE' } });
+      // ۲) صفر کردن موجودی‌های قدیمی ثبت‌شدهٔ کالاها — موجودی واقعی فقط از استعلام انبار
+      const zeroed = await db.product.updateMany({
+        where: { section: { in: ['GOODS', 'SOFTWARE'] } },
+        data: { stock: 0 },
+      });
+      // ۳) افزایش ۲۵٪ قیمت نمایشی تمامی اقلام و کالاها (دسته‌های ۲۰تایی — سبک روی Worker)
+      const rows42 = await db.product.findMany({
+        where: { section: { in: ['GOODS', 'SOFTWARE'] }, priceStatus: { not: 'FROZEN' } },
+        select: { id: true, price: true, refPrice: true, priceDate: true },
+      });
+      const cutoff42 = freshCutoffJalaliKey(s.PRICE_FRESH_FROM || PRICE_FRESH_FROM_DEFAULT);
+      let bumped42 = 0;
+      const BATCH42 = 20;
+      for (let i = 0; i < rows42.length; i += BATCH42) {
+        await Promise.all(rows42.slice(i, i + BATCH42).map(async (p) => {
+          const fresh42 = isPriceFresh(p.priceDate, cutoff42);
+          const ref42 = fresh42 && p.refPrice && p.refPrice > 0 ? p.refPrice : null;
+          // قیمت نمایشیِ ملاک در لحظهٔ مهاجرت (همان که مشتری می‌دید) + ۲۵٪ — گرد به ۱٬۰۰۰ تومان
+          const displayed42 = ref42
+            ? Math.max(1000, Math.round((ref42 * (1 + marginPct42 / 100)) / 1000) * 1000)
+            : p.price;
+          const target42 = Math.max(1000, Math.round((displayed42 * 1.25) / 1000) * 1000);
+          if (target42 === p.price) return;
+          await db.product.update({
+            where: { id: p.id },
+            data: {
+              price: target42,
+              priceRule: 'MSG42-WH-ONLY-PLUS25',
+              priceDate: today42,
+              priceUpdatedAt: new Date(),
+              priceStatus: 'ACTIVE',
+            },
+          });
+          bumped42 += 1;
+        }));
+      }
+      await setSetting('MIZKALA_MSG42_14051005', '1');
+      await db.activityLog.create({
+        data: {
+          actor: 'SYSTEM',
+          action: 'پیام ۴۲ — مهاجرت میز کالا: حذف موجودی فروشگاه‌محور + تأمین فقط انباری + قیمت +۲۵٪',
+          detail: `پیشنهادهای STORE حذف‌شده: ${delStores.count.toLocaleString('fa-IR')} | موجودی صفرشده: ${zeroed.count.toLocaleString('fa-IR')} کالا | قیمت‌های +۲۵٪: ${bumped42.toLocaleString('fa-IR')} قلم | تاریخ: ${today42} — میز کالا با تأمین فقط انباری فعال شد`,
+        },
+      }).catch(() => undefined);
+    }
+
     // ۷) پیام ۳۰ (۱۴۰۵/۰۹/۳۰) — مهر تازگی قیمت در «هر» راه‌اندازی (دستور مالک: «تمام قیمت‌ها بروز کن»):
     //    seedهای هر دیپلوی تاریخ قیمت را به دادهٔ خودشان برمی‌گردانند؛ پس این گام بدون پرچم یک‌بارمصرف
     //    و در هر بوت، تاریخِ همهٔ کالاهای فعال غیرمنجمد را به امروز مهر می‌کند (قیمت در گام بالا
@@ -279,7 +341,7 @@ export async function ensureBootstrap(): Promise<void> {
     }
 
     // ۹) نسخهٔ سامانه — خودترمیم در برابر مرحلهٔ fix_version وِرک‌فلو
-    if (s.VERSION !== 'v1.5.0') await setSetting('VERSION', 'v1.5.0'); // پلن مالی ۲٫۱ — پیام ۴۱
+    if (s.VERSION !== 'v1.6.0') await setSetting('VERSION', 'v1.6.0'); // پیام ۴۲ — میز کالا انباری + قیمت‌های +۲۵٪
 
     done = true;
   } catch {

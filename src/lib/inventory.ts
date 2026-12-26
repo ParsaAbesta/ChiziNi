@@ -1,5 +1,11 @@
-// ─── پلن مالی ۲٫۱ (پیام ۴۱): لایهٔ موجودی و قیمت کالا + گزارش روزانه
-// «قیمت فروش = میانهٔ فروشگاه‌های معتبر + حاشیهٔ شفاف ۵–۸٪ | موجودی فقط از بروزترین استعلام»
+// ─── پیام ۴۲ (۱۴۰۵/۱۰/۰۵): لایهٔ موجودی و قیمت کالا + گزارش روزانه
+// قاعدهٔ جدید مالک:
+//  ۱) موجودی‌های وابسته به فروشگاه‌ها حذف شد؛ موجودی میز کالا فقط از انبارها تأمین می‌شود
+//     (ارزان‌ترین انبارها، بروزترین استعلام‌ها).
+//  ۲) قیمت تمامی اقلام و کالاها یک‌بار +۲۵٪ شده و به میز کالا افزوده شده است
+//     (مهاجرت MIZKALA_MSG42_14051005) — این قیمت کف نمایشی است و هرگز کاهش نمی‌یابد.
+//  ۳) رصد بازار فقط صعودی است: اگر مرجع تازهٔ بازار (refPrice × (۱+حاشیهٔ شفاف)) بالاتر
+//     از کف باشد، قیمت بالا می‌رود؛ کاهش مرجع هرگز قیمت را پایین نمی‌کشد.
 import { db } from '@/lib/db';
 import { getSettings } from '@/lib/settings';
 import { queueReport, logActivity } from '@/lib/reports';
@@ -7,27 +13,24 @@ import { formatJalali, tehranDateKey } from '@/lib/jalali';
 import { HEAVY_GOODS_CATEGORIES } from '@/lib/constants';
 import { computeOfferPolicy } from '@/lib/policy';
 
-/** برچسب قاعدهٔ قیمت — پلن ۲٫۱ */
-export const PRICE_RULE_V3 = 'SELL=MEDIAN(STORES)×(1+MARGIN) · STOCK=FRESHEST(WAREHOUSE)';
+/** برچسب قاعدهٔ قیمت — پیام ۴۲ */
+export const PRICE_RULE_V3 = 'SELL=MAX(MSG42+25% FLOOR, REF×(1+MARGIN)) · UP-ONLY · STOCK=FRESHEST(WAREHOUSE)';
 
-/** پلن ۱۹ — قاعدهٔ قیمت میز کالا: فروش = مرجع بازار − ۱٬۰۰۰ تومان، فقط افزایش (گوه به بالا)
- *  مرجع بازار = قیمت مرجع ثبت‌شده (دیجی‌کالا/ترب و…) یا گران‌ترین فروشگاه فعال —
- *  هر‌کدام تازه‌تر/بزرگ‌تر ملاک است؛ قیمت نمایشی هرگز کاهش نمی‌یابد. */
-export const PRICE_RULE_MARKET_UNDERCUT = 'SELL=MEDIAN(STORES)×(1+MARGIN) · MARKET-FOLLOW · STOCK=FRESHEST(WAREHOUSE)';
+/** پیام ۴۲ — قاعدهٔ قیمت میز کالا: کف = قیمت ثبت‌شدهٔ +۲۵٪ انباری؛ رصد مرجع بازار فقط صعودی.
+ *  وابستگی فروشگاه حذف شده است (موجودی‌های فروشگاه‌محور پاک شدند) — مرجع = refPrice ثبت‌شدهٔ کالا. */
+export const PRICE_RULE_MARKET_UNDERCUT = 'SELL=MAX(MSG42+25% FLOOR, REF×(1+MARGIN)) · UP-ONLY · STOCK=FRESHEST(WAREHOUSE)';
 
-/** محاسبهٔ پایهٔ فروش کالا بر پایهٔ پلن ۱۹ — مشترک بین فهرست عمومی و صفحهٔ پرداخت
+/** محاسبهٔ پایهٔ فروش کالا بر پایهٔ پیام ۴۲ — مشترک بین فهرست عمومی و صفحهٔ پرداخت
  *  تا قیمت نمایشی و قیمت تسویه هرگز اختلاف نداشته باشند.
- *  بازار مرجع: بزرگ‌ترینِ (قیمت مرجع تازه، گران‌ترین فروشگاه فعال) — بدون مرجع معتبر ← قیمت ثبت‌شده */
+ *  کف قیمت = قیمت ثبت‌شدهٔ کالا (حاصل +۲۵٪ انباری پیام ۴۲) — هرگز کاهش نمی‌یابد؛
+ *  مرجع بازار = refPrice تازهٔ ثبت‌شدهٔ کالا × (۱ + حاشیهٔ شفاف ۵–۸٪) — فقط برای افزایش.
+ *  پارامتر policy فقط برای سازگاری امضا نگه داشته شده است؛ وابستگی فروشگاه حذف شده. */
 export async function goodsSellBase(
   p: { price: number; refPrice: number | null; priceDate?: string | null; priceRule?: string | null },
-  policy: { sellBase: number | null; medianRef: number | null },
+  _policy: { sellBase: number | null; medianRef: number | null },
   cutoffJalali: string
 ): Promise<{ base: number; rule: string; marketRef: number | null; marginPct: number }> {
   const fresh = isPriceFresh(p.priceDate, cutoffJalali);
-  // پلن ۲٫۱ — قیمت فروش = میانهٔ فروشگاه‌های معتبر × (۱ + حاشیهٔ ۵–۸٪)؛ اگر سیاست
-  // مبتنی بر استعلام نداریم، مرجع ثبت‌شدهٔ کالا (refPrice) × حاشیه ملاک است؛ اگر
-  // هیچ مرجعی نیست، قیمت ثبت‌شدهٔ کالا (دستی/انبار) حفظ می‌شود. قیمت مثل مرجع،
-  // هر دو جهت نوسان بازار را دنبال می‌کند (بدون گوه به بالا و بدون «زیر مرجع»).
   let marketRef: number | null = null;
   let marginPct = 6;
   try {
@@ -38,16 +41,16 @@ export async function goodsSellBase(
       parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
     );
   } catch { /* پیش‌فرض ۶٪ */ }
-  if (fresh && policy.sellBase && policy.sellBase > 0) {
-    marketRef = policy.medianRef ?? policy.sellBase;
-  } else if (fresh && p.refPrice && p.refPrice > 0) {
+  // پیام ۴۲: مرجع = قیمت مرجع ثبت‌شدهٔ کالا — هیچ استعلام فروشگاهی در قیمت‌گذاری نقش ندارد
+  if (fresh && p.refPrice && p.refPrice > 0) {
     marketRef = p.refPrice;
   }
   if (marketRef == null || marketRef <= 0) {
     return { base: p.price, rule: p.priceRule || PRICE_RULE_MARKET_UNDERCUT, marketRef: null, marginPct };
   }
   const target = roundPrice(marketRef * (1 + marginPct / 100));
-  return { base: Math.max(1000, target), rule: PRICE_RULE_MARKET_UNDERCUT, marketRef, marginPct };
+  // گوه به بالا (پیام ۴۲): قیمت نمایشی هرگز زیر کف +۲۵٪ انباری (قیمت ثبت‌شده) نمی‌رود
+  return { base: Math.max(p.price, target), rule: PRICE_RULE_MARKET_UNDERCUT, marketRef, marginPct };
 }
 
 /** گیت تازگی — قیمت فقط بعد از مرز شمسی تنظیم‌شده معتبر است (مقایسهٔ رشته‌ای ۱۴۰۵/۰۸/۱۰) */
@@ -132,7 +135,7 @@ export async function generateDailyReport(actor = 'SYSTEM'): Promise<{ reportId?
         active: o.active,
       }))
     );
-    // پلن ۲٫۱: قیمت فروش = میانهٔ مرجع × (۱ + حاشیهٔ شفاف) — دنبال‌کنندهٔ بازار
+    // پیام ۴۲: کف = قیمت ثبت‌شدهٔ +۲۵٪ انباری؛ مرجع بازار فقط برای افزایش
     const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate }, policy, cutoff);
     const fresh = isPriceFresh(p.priceDate, cutoff);
     items.push({
@@ -169,14 +172,15 @@ export async function generateDailyReport(actor = 'SYSTEM'): Promise<{ reportId?
       changed.length
         ? `اقلام با قیمت جدید نسبت به دیروز:\n${changed.map((i) => `• ${i.title}: ${i.oldPrice.toLocaleString('fa-IR')} ← ${i.listPrice.toLocaleString('fa-IR')} تومان`).join('\n')}`
         : 'تغییری نسبت به ثبت قبلی نبود.',
-      'قاعدهٔ پلن ۱۹: فروش = مرجع بازار (دیجی‌کالا و…) − ۱٬۰۰۰ تومان — فقط افزایش قیمت لحاظ می‌شود، کاهش هرگز؛ افزودنی پرداخت و پیک فقط در صفحهٔ پرداخت اعمال می‌شود.',
+      'قاعدهٔ پیام ۴۲: کف قیمت = قیمت ثبت‌شدهٔ +۲۵٪ انباری — فقط افزایش قیمت لحاظ می‌شود، کاهش هرگز؛ موجودی فقط از بروزترین استعلام انبارها تأمین می‌شود.',
     ].join('\n')
   );
   await logActivity(actor, 'گزارش روزانهٔ قیمت تولید شد', `اقلام: ${items.length} | تغییر: ${changed.length}`);
   return { reportId: report.id, itemCount: items.length, dateShamsi };
 }
 
-/** اعمال گزارش روزانهٔ تأییدشده — قیمت نمایشی هر قلم = قیمت مرجع تازه (بدون افزودنی) */
+/** اعمال گزارش روزانهٔ تأییدشده — پیام ۴۲: گوهٔ به بالا؛ هدفِ پایین‌تر از قیمت فعلی هرگز اعمال نمی‌شود
+ *  (کف +۲۵٪ انباری — گزارش‌های قدیمیِ پیش از مهاجرت نمی‌توانند قیمت‌ها را پایین بکشند) */
 export async function applyDailyReport(reportId: string): Promise<number> {
   const report = await db.dailyPriceReport.findUnique({ where: { id: reportId } });
   if (!report || report.status === 'APPLIED') return 0;
@@ -184,6 +188,8 @@ export async function applyDailyReport(reportId: string): Promise<number> {
   let applied = 0;
   for (const it of items) {
     if (!it.fresh || it.listPrice <= 0 || it.listPrice === it.oldPrice) continue;
+    const cur = await db.product.findUnique({ where: { id: it.productId }, select: { price: true } });
+    if (!cur || it.listPrice <= cur.price) continue;
     await db.product.update({
       where: { id: it.productId },
       data: { price: roundPrice(it.listPrice), priceUpdatedAt: new Date(), priceStatus: 'ACTIVE' },

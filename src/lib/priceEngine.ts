@@ -1,16 +1,17 @@
-// ─── پلن مالی ۲٫۱ (پیام ۴۱): موتور قیمت بروز — تلفیق با ترمینال بازار ایران (tgju.org) ───
-// قاعدهٔ جدید کالا: قیمت پایهٔ هر کالا = میانهٔ قیمت فروشگاه‌های معتبر (refPrice — استعلام
-// و بروزرسانی خودکار با نوسان بازار) + حاشیهٔ شفاف ۵ تا ۸٪ (GOODS_MARGIN_PCT در باند
-// MIN/MAX) + هزینهٔ واقعی ارسال. روایت پلن ۱۹ («مرجع − ۱٬۰۰۰ تومان / فقط افزایش»)
-// حذف شد — قیمت فروش مثل مرجع، هر دو جهت نوسان بازار را دنبال می‌کند.
+// ─── پیام ۴۲ (۱۴۰۵/۱۰/۰۵): موتور قیمت بروز — تلفیق با ترمینال بازار ایران (tgju.org) ───
+// قاعدهٔ جدید کالا (پیام ۴۲): کف قیمت = قیمت ثبت‌شدهٔ +۲۵٪ انباری (MIZKALA_MSG42_14051005)
+// و موجودی فقط از انبارها تأمین می‌شود؛ رصد بازار فقط صعودی است:
+//   • refPrice آینهٔ بازار می‌شود (هر دو جهت — فقط ثبت مرجع برای شفافیت/ادمین)
+//   • قیمت فروش فقط وقتی بالا می‌رود که مرجع × (۱ + حاشیهٔ شفاف) از کف بالاتر رود — کاهش هرگز
+//   • برای کالاهای بدون refPrice: فقط ضریب افزایشی بازار اعمال می‌شود (GREATEST)
 //
 // سازوکار:
 //  ۱) runFeedCycle (pricefeed.ts) نرخ‌های لحظه‌ای tgju.org را در LiveQuote می‌نویسد.
 //  ۲) این موتور دلارِ لحظه‌ای را با «لنگر» آخرین اعمال قیمت (تنظیمات PRICE_ANCHOR_DOLLAR)
 //     می‌سنجد؛ اگر اختلاف از آستانه (PRICE_SYNC_THRESHOLD_PCT، پیش‌فرض ۲٪) گذشت:
 //       • نرخ ثابت خدمات نسخهٔ ایران فقط اگر افزایش باشد ضریب می‌خورد (گرد به ۵٬۰۰۰ تومان)
-//       • قیمت مرجع کالا (refPrice) با ضریب بازار بروز می‌شود (آینهٔ بازار)
-//       • قیمت فروش کالا = round(refPrice جدید × (۱ + حاشیه/۱۰۰)) — گرد به ۱٬۰۰۰ تومان (پلن ۲٫۱)
+//       • قیمت مرجع کالا (refPrice) با ضریب بازار بروز می‌شود (آینهٔ بازار — هر دو جهت، فقط ثبت)
+//       • قیمت فروش کالا = GREATEST(قیمت فعلی، round(refPrice جدید × (۱ + حاشیه/۱۰۰))) — فقط افزایش
 //       • قیمت مرجع = تاریخ امروز شمسی ثبت می‌شود (تازگی حفظ می‌ماند)
 //  ۳) لنگر به نرخ امروز به‌روز می‌شود — پس اجرای مکرر تعدیل انباشتهٔ اشتباه ندارد.
 //  هیچ عدد ساختگی نوشته نمی‌شود؛ تعدیل فقط نسبت ریاضی نرخ واقعی بازار است.
@@ -71,11 +72,12 @@ export async function autoSyncPrices(actor = 'SYSTEM'): Promise<PriceSyncResult>
         "updatedAt" = NOW()
     WHERE "edition" = 'IRAN' AND "baseRate" > 0`;
 
-  // ۲) کالاهای فعال (GOODS/SOFTWARE) — پلن ۲٫۱:
-  //    • refPrice (میانهٔ فروشگاه‌های معتبر) آینهٔ بازار می‌شود (هر دو جهت — فقط ثبت بازار)
+  // ۲) کالاهای فعال (GOODS/SOFTWARE) — پیام ۴۲:
+  //    • refPrice آینهٔ بازار می‌شود (هر دو جهت — فقط ثبت مرجع؛ قیمت فروش از روی آن بالا می‌رود)
   //    • basePrice (داخلی) آینهٔ بازار می‌شود
-  //    • قیمت فروش = round(refPrice × (۱ + حاشیه/۱۰۰)) — دنبال‌کنندهٔ بازار (هر دو جهت)
-  //      برای کالاهای بدون refPrice: round(price × factor) — آینهٔ بازار
+  //    • قیمت فروش = GREATEST(قیمت فعلی، round(refPrice × (۱ + حاشیه/۱۰۰))) — فقط افزایش
+  //      (کف = قیمت ثبت‌شدهٔ +۲۵٪ انباری پیام ۴۲ — کاهش مرجع قیمت را پایین نمی‌کشد)
+  //    • برای کالاهای بدون refPrice: GREATEST(قیمت فعلی، round(price × factor)) — فقط افزایش
   const marginPct = Math.min(
     Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
     parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
@@ -86,8 +88,8 @@ export async function autoSyncPrices(actor = 'SYSTEM'): Promise<PriceSyncResult>
     SET "refPrice" = CASE WHEN "refPrice" IS NOT NULL THEN GREATEST(${PRODUCT_ROUND}, (ROUND("refPrice" * ${factor} / ${PRODUCT_ROUND}) * ${PRODUCT_ROUND})::int) ELSE NULL END,
         "basePrice" = GREATEST(${PRODUCT_ROUND}, (ROUND("basePrice" * ${factor} / ${PRODUCT_ROUND}) * ${PRODUCT_ROUND})::int),
         "price" = CASE
-          WHEN "refPrice" IS NOT NULL THEN GREATEST(${PRODUCT_ROUND}, (ROUND("refPrice" * ${factor} * ${marginMult} / ${PRODUCT_ROUND}) * ${PRODUCT_ROUND})::int)
-          ELSE GREATEST(${PRODUCT_ROUND}, (ROUND("price" * ${factor} / ${PRODUCT_ROUND}) * ${PRODUCT_ROUND})::int)
+          WHEN "refPrice" IS NOT NULL THEN GREATEST("price", ${PRODUCT_ROUND}, (ROUND("refPrice" * ${factor} * ${marginMult} / ${PRODUCT_ROUND}) * ${PRODUCT_ROUND})::int)
+          ELSE GREATEST("price", (ROUND("price" * ${factor} / ${PRODUCT_ROUND}) * ${PRODUCT_ROUND})::int)
         END,
         "priceDate" = ${date},
         "priceUpdatedAt" = NOW(),
@@ -104,7 +106,7 @@ export async function autoSyncPrices(actor = 'SYSTEM'): Promise<PriceSyncResult>
   }));
 
   return {
-    ran: true, reason: `تعدیل ${(factor - 1) >= 0 ? '+' : ''}${pctChange}٪ اعمال شد — کالا با حاشیهٔ ${marginPct}٪ روی مرجع بازار هم‌آهنگ شد (پلن ۲٫۱)`,
+    ran: true, reason: `تعدیل ${(factor - 1) >= 0 ? '+' : ''}${pctChange}٪ سنجیده شد — قیمت کالا فقط افزایشی هم‌آهنگ شد (پیام ۴۲: کف +۲۵٪ انباری، کاهش اعمال نمی‌شود)`,
     dollarNow: dollar.price, anchorBefore: anchor, factor, pctChange, thresholdPct,
     servicesUpdated: svc, productsUpdated: prod, date,
   };

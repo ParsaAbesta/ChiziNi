@@ -43,9 +43,16 @@ const toThousands = (v: number) => Math.round(v / 1000) * 1000;
 /** POST /api/products/order → OrderResult (شکل دقیق موردانتظار Products.tsx) */
 export async function POST(req: Request) {
   // پیام ۳۱ (۱۴۰۵/۱۰/۰۱): تا اطلاع ثانوی میز کالا غیرفعال است — هیچ سفارش کالایی پذیرفته نمی‌شود
-  if (!MIZKALA_PUBLIC_ENABLE) {
+  // پیام ۴۲ (۱۴۰۵/۱۰/۰۵): تا مهاجرت انباری (+۲۵٪ و پاک‌سازی فروشگاه‌محور) کامل نشده، سفارش کالا بسته است
+  const sGate = await getSettings();
+  if (!MIZKALA_PUBLIC_ENABLE || sGate.MIZKALA_MSG42_14051005 !== '1') {
     return NextResponse.json(
-      { error: 'DESK_DISABLED', message: 'میز کالا موقتاً غیرفعال است — ثبت سفارش کالا تا اطلاع ثانوی انجام نمی‌شود' },
+      {
+        error: 'DESK_DISABLED',
+        message: MIZKALA_PUBLIC_ENABLE
+          ? 'میز کالا در حال به‌روزرسانی قیمت‌ها و موجودی انباری است — ثبت سفارش به‌زودی باز می‌شود'
+          : 'میز کالا موقتاً غیرفعال است — ثبت سفارش کالا تا اطلاع ثانوی انجام نمی‌شود',
+      },
       { status: 403 }
     );
   }
@@ -61,7 +68,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'NOT_AVAILABLE', message: 'این کالا در حال حاضر قابل سفارش نیست' }, { status: 400 });
   }
 
-  const s = await getSettings();
+  const s = sGate; // همان تنظیمات خوانده‌شده در گیت بالا — یک خوانش، بدون دوباره‌کاری
   const minInvoice = parseInt(s.MIN_INVOICE_AMOUNT || '5000000', 10) || 5000000;
   const shebaThreshold = parseInt(s.SHEBA_THRESHOLD || minInvoice.toString(), 10) || minInvoice;
   const courierSmall = parseInt(s.COURIER_FEE_SMALL || '250000', 10) || 250000;
