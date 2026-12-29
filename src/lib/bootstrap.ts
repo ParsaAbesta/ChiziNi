@@ -401,38 +401,38 @@ export async function ensureBootstrap(): Promise<void> {
     //    ۷ نرخ override دستی مالک و خدمات «برآورد کارشناسی» (isMisc) و اقلام بدون جدول زنده دست‌نخورده‌اند.
     //    فهرست کامل اقلام با صفحه/ردیف مرجع در priceaudit-services-sanjag-14051008.ts مستند است.
     if (s.SANJAG_RATES_REFRESH_14051008 !== '1') {
-      let svcUpd = 0, svcMissing = 0, detUpd = 0, detNoSvc = 0, detNoRow = 0;
+      // الگوی پیام ۳۳ج: مهاجرت‌های حجیم روی Worker با «کوئری تجمعی» اعمال می‌شوند نه حلقهٔ
+      // کوئری‌به‌کوئری — حلقهٔ ~۱۹۰۰ کوئری با kill 1102 نیمه‌کاره می‌ماند؛
+      // این‌جا فقط چند کوئری UPDATE...FROM (VALUES) اجرا می‌شود (idempotent).
+      const esc46 = (v: string) => v.replace(/'/g, "''");
+      let svcUpd = 0, detUpd = 0;
       const svcItems = SERVICE_RATE_REFRESH_14051008_ITEMS;
-      const BATCH46 = 10;
-      for (let i = 0; i < svcItems.length; i += BATCH46) {
-        await Promise.all(svcItems.slice(i, i + BATCH46).map(async (it) => {
-          const r = await db.service.updateMany({ where: { key: it.key, baseRate: it.prev }, data: { baseRate: it.baseRate } });
-          if (r.count > 0) svcUpd += r.count;
-          else {
-            // رکورد هست ولی نرخ بین‌الای changed است (یا اصلاً نیست) — نرخ جدید ملاک است
-            const r2 = await db.service.updateMany({ where: { key: it.key }, data: { baseRate: it.baseRate } });
-            if (r2.count > 0) svcUpd += r2.count; else svcMissing += 1;
-          }
-        }));
+      if (svcItems.length > 0) {
+        const svcVals = svcItems.map((it) => `('${esc46(it.key)}', ${it.baseRate})`).join(', ');
+        svcUpd = await db.$executeRawUnsafe(
+          `UPDATE "Service" AS s SET "baseRate" = v.rate FROM (VALUES ${svcVals}) AS v(k, rate) WHERE s."key" = v.k`
+        );
       }
       const detItems = SERVICE_DETAIL_REFRESH_14051008_ITEMS;
       const detKeys = Array.from(new Set(detItems.map((d) => d.serviceKey)));
       const svcRows46 = detKeys.length ? await db.service.findMany({ where: { key: { in: detKeys } }, select: { id: true, key: true } }) : [];
       const idByKey46 = new Map(svcRows46.map((r) => [r.key, r.id]));
-      for (let i = 0; i < detItems.length; i += BATCH46) {
-        await Promise.all(detItems.slice(i, i + BATCH46).map(async (d) => {
-          const sid = idByKey46.get(d.serviceKey);
-          if (!sid) { detNoSvc += 1; return; }
-          const r = await db.serviceDetail.updateMany({ where: { serviceId: sid, nameFa: d.nameFa }, data: { price: d.price } });
-          if (r.count > 0) detUpd += r.count; else detNoRow += 1;
-        }));
+      const detRows = detItems
+        .filter((d) => idByKey46.has(d.serviceKey))
+        .map((d) => `('${esc46(idByKey46.get(d.serviceKey) as string)}', ${d.price}, '${esc46(d.nameFa)}')`);
+      // تکه‌تکه (~۶۰۰ ردیف ≈ ۶۰KB در هر کوئری) برای سقف پیام WebSocket درایور Neon
+      for (let i = 0; i < detRows.length; i += 600) {
+        const chunk = detRows.slice(i, i + 600).join(', ');
+        detUpd += await db.$executeRawUnsafe(
+          `UPDATE "ServiceDetail" AS d SET "price" = v.price FROM (VALUES ${chunk}) AS v(sid, price, nm) WHERE d."serviceId" = v.sid AND d."nameFa" = v.nm`
+        );
       }
       await setSetting('SANJAG_RATES_REFRESH_14051008', '1');
       await db.activityLog.create({
         data: {
           actor: 'SYSTEM',
           action: 'پیام ۴۶ — بروزرسانی نرخ خدمات از روی جداول قیمت سنجاق (۸ دی ۱۴۰۵)',
-          detail: `نرخ پایه: ${svcUpd.toLocaleString('fa-IR')} خدمت بروز شد | ${svcMissing.toLocaleString('fa-IR')} قلم یافت نشد | ریزجزئیات: ${detUpd.toLocaleString('fa-IR')} ردیف بروز شد | ${detNoRow.toLocaleString('fa-IR')} ردیف همنام یافت نشد | ${detNoSvc.toLocaleString('fa-IR')} ردیف بدون خدمت مادر | قاعدهٔ پیام ۳۳: سقف بازهٔ ردیف مرجع — گرد ۱۰/۵ هزار تومان`,
+          detail: `نرخ پایه: ${svcUpd.toLocaleString('fa-IR')} خدمت بروز شد | ریزجزئیات: ${detUpd.toLocaleString('fa-IR')} ردیف بروز شد | قاعدهٔ پیام ۳۳: سقف بازهٔ ردیف مرجع — گرد ۱۰/۵ هزار تومان | ۷ نرخ override دستی مالک دست‌نخورده`,
         },
       }).catch(() => undefined);
     }
