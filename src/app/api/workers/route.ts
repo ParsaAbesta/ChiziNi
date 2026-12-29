@@ -10,14 +10,14 @@ export const dynamic = 'force-dynamic';
 const schema = z.object({
   fullName: z.string().trim().min(3).max(120),
   // پیام ۴۹: کد ملی همکار فنی + اعتبارسنجی الگوریتم کد ملی ایران
-  nationalId: z.string().trim().regex(/^\d{10}$/, 'کد ملی باید ۱۰ رقم باشد').refine(nationalIdValid, NATIONAL_ID_MSG),
+  nationalId: z.string({ required_error: 'کد ملی الزامی است — ثبت‌نام همکاران ملزم به احراز هویت سامانهٔ هدا است' }).trim().regex(/^\d{10}$/, 'کد ملی باید ۱۰ رقم باشد').refine(nationalIdValid, NATIONAL_ID_MSG),
   mobile: z.string().trim().regex(/^09\d{9}$/, 'تلفن همراه باید با ۰۹ شروع شده و ۱۱ رقم باشد'),
   city: z.string().trim().min(2).max(60),
   field: z.string().trim().min(2).max(120),
   resume: z.string().trim().max(4000).optional().nullable(),
   // پیام ۴۹: احراز هویت سامانهٔ هدا (sabteahval.ir) الزامی است
-  hedaTrackingCode: z.string().trim().min(4, HEDA_TRACKING_MSG).max(60),
-  hedaConfirmed: z.boolean().refine((v) => v, HEDA_CONFIRM_MSG),
+  hedaTrackingCode: z.string({ required_error: HEDA_TRACKING_MSG }).trim().min(4, HEDA_TRACKING_MSG).max(60),
+  hedaConfirmed: z.boolean({ required_error: HEDA_CONFIRM_MSG }).refine((v) => v, HEDA_CONFIRM_MSG),
 });
 
 /** جذب همکار — ثبت مستقیم درخواست در پنل ادمین چیزی‌نی (PRD §8)
