@@ -5,7 +5,8 @@ import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { BadgeCheck, CircleDollarSign, HandHeart, Share2, Minus, Plus, BookOpen, ShoppingCart, Loader2, RemoteCorner, Search, Sparkles } from './icons';
 // پیام ۳۳: آیکون‌های گرید دسته‌ها به سبک گرید خدمات — انواع خدمات با آیکون و شمارنده
-import { Briefcase, Building2, GraduationCap, HeartPulse, Home, Laptop, LayoutGrid, Paintbrush, PawPrint, Scissors, ShieldCheck, Smartphone, Truck, Wrench, Droplets, Package as PackageIcon } from 'lucide-react';
+// پیام ۴۷: آیکون تخصصی هر یک از ۱۶ دستهٔ واقعی میز خدمات (Car، Camera، PartyPopper، Megaphone، Clock)
+import { Briefcase, Building2, Camera, Car, GraduationCap, HeartPulse, Home, Laptop, LayoutGrid, Megaphone, Paintbrush, PartyPopper, PawPrint, Scissors, ShieldCheck, Smartphone, Truck, Wrench, Droplets, Package as PackageIcon } from 'lucide-react';
 import { useAs } from './store';
 import { t, type Lang } from './i18n';
 import { money, faDigits, curLabel, ServiceIconView, svcDesc, svcName, type ServiceLite, type ServiceDetailLite } from './util';
@@ -75,7 +76,28 @@ const CATEGORY_ICONS: Record<string, typeof Home> = {
   'فناوری اطلاعات و برنامه\u200cنویسی': Laptop,
 };
 function catIcon(c?: string | null) {
-  return (c && CATEGORY_ICONS[c]) || LayoutGrid;
+  if (c && CATEGORY_ICONS[c]) return CATEGORY_ICONS[c];
+  // پیام ۴۷: تطابق مرتب‌سنجی‌ای با نام دسته — هر ۱۶ دستهٔ واقعی میز خدمات آیکون اختصاصی می‌گیرند
+  const n = c ? normalizeFa(c) : '';
+  if (n.includes('ساختمان') || n.includes('بنایی')) return Building2;
+  if (n.includes('تاسیسات') || n.includes('مکانیک')) return Wrench;
+  if (n.includes('برق') || n.includes('ایمنی')) return ShieldCheck;
+  if (n.includes('خودرو')) return Car;
+  if (n.includes('حمل') || n.includes('نقل') || n.includes('بار')) return Truck;
+  if (n.includes('تعمیر')) return Wrench;
+  if (n.includes('نظافت') || n.includes('بهداشت')) return Droplets;
+  if (n.includes('کسب') || n.includes('مشاوره')) return Briefcase;
+  if (n.includes('فناوری') || n.includes('برنامه')) return Laptop;
+  if (n.includes('طراحی') || n.includes('گرافیک')) return Paintbrush;
+  if (n.includes('مارکتینگ') || n.includes('تبلیغ') || n.includes('دیجیتال')) return Megaphone;
+  if (n.includes('فیلم') || n.includes('صدا') || n.includes('هنر')) return Camera;
+  if (n.includes('مراسم') || n.includes('تفریح')) return PartyPopper;
+  if (n.includes('اموزش') || n.includes('تدریس')) return GraduationCap;
+  if (n.includes('سلامت') || n.includes('زیبایی')) return HeartPulse;
+  if (n.includes('دامپزشکی') || n.includes('حیوان')) return PawPrint;
+  if (n.includes('موبایل') || n.includes('تبلت')) return Smartphone;
+  if (n.includes('نصب') || n.includes('راه')) return PackageIcon;
+  return LayoutGrid;
 }
 
 // ═══ خدمات مرتبط (درخواست مالک ۱۴۰۵/۰۹/۲۹) ═══

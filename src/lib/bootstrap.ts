@@ -11,6 +11,7 @@ import { PRODUCTS_1405, CATALOG_BASE_SOURCE } from '@/lib/catalog1405-goods';
 import { PRICE_AUDIT_14051001_ITEMS } from '@/lib/priceaudit-14051001';
 import { PRICE_AUDIT_14051001B_ITEMS } from '@/lib/priceaudit-14051001b';
 import { SERVICE_RATE_REFRESH_14051008_ITEMS, SERVICE_DETAIL_REFRESH_14051008_ITEMS } from '@/lib/priceaudit-services-sanjag-14051008';
+import { SERVICE_REGROUP_14051009 } from '@/lib/catalog-regroup-14051009';
 
 let done = false;
 
@@ -439,8 +440,44 @@ export async function ensureBootstrap(): Promise<void> {
       }).catch(() => undefined);
     }
 
+    // ۹ج) پیام ۴۷ (۱۴۰۵/۱۰/۰۹) — دسته‌بندی دقیق میز خدمات
+    //    دستور مالک: «میز خدمات را با دقت بیشتری دسته بندی کن.» —
+    //    ۹۵۶ خدمت زنده (۱۹۶ پایهٔ تعرفهٔ ۱۴۰۵/۹/۲۴ + ۷۶۰ خدمت سنجاق ۱۴۰۵/۱۰/۰۳) روی
+    //    درخت یکدستِ ۱۶ دسته × ۱۰۸ زیرگروه می‌نشیند:
+    //    • زیرگروه‌های هم‌معنا با تفاوت نیم‌فاصله/فاصله یکدست می‌شوند (بنایی و ساخت و ساز ← بنایی و ساخت‌وساز،
+    //      لوله کشی/تخلیه چاه ← لوله‌کشی و فاضلاب، سرمایشی گرمایشی ← سرمایش و گرمایش و …)
+    //    • زیرگروه‌های جابه‌جا به دستهٔ درست برگشت: الکتریکی و ایمنی و امنیت (تأسیسات ← برق و ایمنی)،
+    //      اجاره خودرو (حمل‌ونقل ← خودرو)، عکاسی و موسیقی زنده (مراسم ← فیلم، صدا و هنر)،
+    //      کلیدسازی (ساختمان ← برق و ایمنی)، موشن‌گرافیک و تدوین (طراحی ← فیلم، صدا و هنر)
+    //    • زیرگروه‌های تک‌سطلِ مبهم تفکیک شدند: خودرو (کارواش و پولیش / صافکاری و بدنه / تعمیر و سرویس)،
+    //      فناوری (توسعه وب / اپلیکیشن موبایل / هوش مصنوعی / گیمینگ و استریم)،
+    //      فیلم و صدا (تولید ویدئو و انیمیشن / موسیقی و صدا / عکاسی / اجرای زنده)
+    //    • نقشهٔ صریح همهٔ ۹۵۶ ردیف (key → category, subcategory) در catalog-regroup-14051009.ts مستند است.
+    //    الگوی پیام ۴۶ب: کوئری تجمعی UPDATE..FROM (VALUES) تکه‌تکه — idempotent و بدون حلقهٔ کوئری‌به‌کوئری.
+    if (s.SVC_REGROUP_14051009 !== '1') {
+      const esc47 = (v: string) => v.replace(/'/g, "''");
+      const items47 = SERVICE_REGROUP_14051009;
+      let upd47 = 0;
+      for (let i = 0; i < items47.length; i += 250) {
+        const chunk = items47.slice(i, i + 250)
+          .map((it) => `('${esc47(it.key)}', '${esc47(it.category)}', '${esc47(it.subcategory)}')`)
+          .join(', ');
+        upd47 += await db.$executeRawUnsafe(
+          `UPDATE "Service" AS s SET "category" = v.cat, "subcategory" = v.sub FROM (VALUES ${chunk}) AS v(k, cat, sub) WHERE s."key" = v.k`
+        );
+      }
+      await setSetting('SVC_REGROUP_14051009', '1');
+      await db.activityLog.create({
+        data: {
+          actor: 'SYSTEM',
+          action: 'پیام ۴۷ — دسته‌بندی دقیق میز خدمات (۱۶ دسته × ۱۰۸ زیرگروه)',
+          detail: `۹۵۶ خدمت روی درخت یکدست نشست | ${upd47.toLocaleString('fa-IR')} ردیف بروز شد | یکدست‌سازی نیم‌فاصله/فاصله + بازگردانی زیرگروه‌های جابه‌جا + تفکیک سطل‌های مبهم | نقشهٔ کامل: catalog-regroup-14051009.ts`,
+        },
+      }).catch(() => undefined);
+    }
+
     // ۱۰) نسخهٔ سامانه — خودترمیم در برابر مرحلهٔ fix_version وِرک‌فلو
-    if (s.VERSION !== 'v1.6.2') await setSetting('VERSION', 'v1.6.2'); // پیام ۴۶ — بروزرسانی نرخ خدمات از سنجاق + استعلام بی‌نام منابع با نمایش قیمت استعلامی
+    if (s.VERSION !== 'v1.6.3') await setSetting('VERSION', 'v1.6.3'); // پیام ۴۷ — دسته‌بندی دقیق میز خدمات (۱۶ دسته × ۱۰۸ زیرگروه)
 
     done = true;
   } catch {
