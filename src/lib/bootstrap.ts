@@ -400,10 +400,11 @@ export async function ensureBootstrap(): Promise<void> {
     //    نرخ پایه = سقف بازهٔ ردیف مرجع (قاعدهٔ پیام ۳۳)، گرد به ۱۰٬۰۰۰ تومان؛ ریزجزئیات گرد به ۵٬۰۰۰.
     //    ۷ نرخ override دستی مالک و خدمات «برآورد کارشناسی» (isMisc) و اقلام بدون جدول زنده دست‌نخورده‌اند.
     //    فهرست کامل اقلام با صفحه/ردیف مرجع در priceaudit-services-sanjag-14051008.ts مستند است.
-    if (s.SANJAG_RATES_REFRESH_14051008 !== '1') {
+    if (s.SANJAG_RATES_REFRESH_14051008 !== '1' || s.SANJAG_RATES_REFRESH_14051008B !== '1') {
       // الگوی پیام ۳۳ج: مهاجرت‌های حجیم روی Worker با «کوئری تجمعی» اعمال می‌شوند نه حلقهٔ
       // کوئری‌به‌کوئری — حلقهٔ ~۱۹۰۰ کوئری با kill 1102 نیمه‌کاره می‌ماند؛
       // این‌جا فقط چند کوئری UPDATE...FROM (VALUES) اجرا می‌شود (idempotent).
+      // دور دوم (B): ۲۰ خدمت اصلاحی بازیابی‌شده با ردیف‌یاب پروونه‌محور + ریزجزئیات خدمات تازه‌متصل.
       const esc46 = (v: string) => v.replace(/'/g, "''");
       let svcUpd = 0, detUpd = 0;
       const svcItems = SERVICE_RATE_REFRESH_14051008_ITEMS;
@@ -428,11 +429,12 @@ export async function ensureBootstrap(): Promise<void> {
         );
       }
       await setSetting('SANJAG_RATES_REFRESH_14051008', '1');
+      await setSetting('SANJAG_RATES_REFRESH_14051008B', '1');
       await db.activityLog.create({
         data: {
           actor: 'SYSTEM',
           action: 'پیام ۴۶ — بروزرسانی نرخ خدمات از روی جداول قیمت سنجاق (۸ دی ۱۴۰۵)',
-          detail: `نرخ پایه: ${svcUpd.toLocaleString('fa-IR')} خدمت بروز شد | ریزجزئیات: ${detUpd.toLocaleString('fa-IR')} ردیف بروز شد | قاعدهٔ پیام ۳۳: سقف بازهٔ ردیف مرجع — گرد ۱۰/۵ هزار تومان | ۷ نرخ override دستی مالک دست‌نخورده`,
+          detail: `نرخ پایه: ${svcUpd.toLocaleString('fa-IR')} خدمت بروز شد | ریزجزئیات: ${detUpd.toLocaleString('fa-IR')} ردیف بروز شد | قاعدهٔ پیام ۳۳: سقف بازهٔ ردیف مرجع — گرد ۱۰/۵ هزار تومان | ۷ نرخ override دستی مالک دست‌نخورده | شامل ۲۰ خدمت بازیابی‌شدهٔ دور دوم (ردیف‌یاب پروونه‌محور)`,
         },
       }).catch(() => undefined);
     }
