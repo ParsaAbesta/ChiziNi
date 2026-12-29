@@ -98,12 +98,14 @@ export async function partnerCodeValid(code: string): Promise<{ ok: boolean; kin
   return { ok: true, kind: p.kind, name: p.fullName };
 }
 
-/** ساخت حساب همکار/معرف جدید — از /api/join (بخش جذب همکار) */
+/** ساخت حساب همکار/معرف جدید — از /api/join (بخش جذب همکار)
+ *  پیام ۴۹: کد پیگیری احراز هویت هدا ذخیره می‌شود (ثبت‌نام ملزم به احراز هویت سامانهٔ هدا است) */
 export async function createPartner(p: {
   kind: 'HAMKAR' | 'MOAREF';
   fullName: string;
   mobile: string;
   nationalId?: string | null;
+  hedaTrackingCode?: string | null;
   password: string;
   city?: string | null;
   field?: string | null;
@@ -124,6 +126,8 @@ export async function createPartner(p: {
       fullName: p.fullName,
       mobile: p.mobile,
       nationalId: p.nationalId ?? null,
+      hedaTrackingCode: p.hedaTrackingCode ?? null,
+      hedaVerifiedAt: p.hedaTrackingCode ? new Date() : null,
       passHash: hashPass(p.password),
       city: p.city ?? null,
       field: p.field ?? null,

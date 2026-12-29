@@ -146,6 +146,7 @@ interface PartnerRow {
   id: string; code: string; kind: string; fullName: string; mobile: string; active: boolean;
   balance: number; totalEarned: number; commissionPaid: number; referredSpend: number; referredInvoices: number;
   city?: string | null; field?: string | null; lastLoginAt?: string | null;
+  nationalId?: string | null; hedaTrackingCode?: string | null; hedaVerifiedAt?: string | null;
 }
 interface PartnerDetail extends PartnerRow {
   messages: { id: string; fromSide: string; subject: string; body: string; read: boolean; createdAt: string }[];
@@ -192,6 +193,11 @@ export function PartnersTab({ ownerRole }: { ownerRole: boolean }) {
               <p className="text-[11px] text-muted-foreground" dir="ltr">{p.mobile}</p>
             </div>
             <Badge variant="outline">{KIND_LABEL[p.kind] ?? p.kind}</Badge>
+            {p.kind !== 'OWNER' && (
+              <Badge className={p.hedaVerifiedAt ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'}>
+                {p.hedaVerifiedAt ? `احراز هدا ✓ ${p.hedaTrackingCode ?? ''}` : 'بدون احراز هدا'}
+              </Badge>
+            )}
             <span className="text-[11px] text-muted-foreground">خرید معرفی‌شده‌ها: {moneyL(p.referredSpend)} ت ({p.referredInvoices} فاکتور)</span>
             <span className="text-[11px] font-bold">کیف پول: {moneyL(p.balance)} ت</span>
             <Badge className={p.active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-red-500/15 text-red-700 dark:text-red-400'}>{p.active ? 'فعال' : 'غیرفعال'}</Badge>
@@ -212,6 +218,12 @@ export function PartnersTab({ ownerRole }: { ownerRole: boolean }) {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">خرید قطعی معرفی‌شده‌ها: خدمات {moneyL(sel.spend.services)} + کالا {moneyL(sel.spend.goods)} تومان ({sel.spend.invoices} فاکتور) | درآمد کل: {moneyL(sel.totalEarned)} تومان</p>
+            <p className="text-xs text-muted-foreground">
+              کد ملی: <span dir="ltr" className="font-bold text-foreground">{sel.nationalId ?? '—'}</span>
+              {' '}| احراز هویت هدا: {sel.hedaVerifiedAt
+                ? <span className="font-bold text-emerald-600 dark:text-emerald-400">انجام شده ✓ (کد پیگیری: {sel.hedaTrackingCode ?? '—'})</span>
+                : <span className="font-bold text-amber-600 dark:text-amber-400">ثبت نشده</span>}
+            </p>
 
             <div className="space-y-2">
               <h5 className="text-xs font-extrabold">پیام‌ها</h5>

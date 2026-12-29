@@ -3,38 +3,46 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { queueReport, logActivity } from '@/lib/reports';
 import { formatJalaliTime } from '@/lib/jalali';
+import { nationalIdValid, NATIONAL_ID_MSG, HEDA_TRACKING_MSG, HEDA_CONFIRM_MSG } from '@/lib/nationalId';
 
 export const dynamic = 'force-dynamic';
 
 const schema = z.object({
   fullName: z.string().trim().min(3).max(120),
-  nationalId: z.string().trim().regex(/^\d{10}$/, 'کد ملی باید ۱۰ رقم باشد'),
+  // پیام ۴۹: کد ملی همکار فنی + اعتبارسنجی الگوریتم کد ملی ایران
+  nationalId: z.string().trim().regex(/^\d{10}$/, 'کد ملی باید ۱۰ رقم باشد').refine(nationalIdValid, NATIONAL_ID_MSG),
   mobile: z.string().trim().regex(/^09\d{9}$/, 'تلفن همراه باید با ۰۹ شروع شده و ۱۱ رقم باشد'),
   city: z.string().trim().min(2).max(60),
   field: z.string().trim().min(2).max(120),
   resume: z.string().trim().max(4000).optional().nullable(),
+  // پیام ۴۹: احراز هویت سامانهٔ هدا (sabteahval.ir) الزامی است
+  hedaTrackingCode: z.string().trim().min(4, HEDA_TRACKING_MSG).max(60),
+  hedaConfirmed: z.boolean().refine((v) => v, HEDA_CONFIRM_MSG),
 });
 
-/** جذب همکار — ثبت مستقیم درخواست در پنل ادمین چیزی‌نی (PRD §8) */
+/** جذب همکار — ثبت مستقیم درخواست در پنل ادمین چیزی‌نی (PRD §8)
+ *  پیام ۴۹: ثبت‌نام ملزم به احراز هویت سامانهٔ هدا — کد ملی معتبر + کد پیگیری هدا + تیک تأیید */
 export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     const msg = parsed.error.issues[0]?.message ?? 'اطلاعات فرم نامعتبر است';
     return NextResponse.json({ error: 'INVALID_INPUT', message: msg }, { status: 400 });
   }
+  const { fullName, nationalId, mobile, city, field, resume, hedaTrackingCode } = parsed.data;
 
   // کد ملی تکراری: اگر قبلاً درخواست داده، وضعیت فعلی را برمی‌گردانیم
-  const existing = await db.worker.findUnique({ where: { nationalId: parsed.data.nationalId } });
+  const existing = await db.worker.findUnique({ where: { nationalId } });
   if (existing) {
     if (existing.status === 'REJECTED') {
       await db.worker.update({
         where: { id: existing.id },
-        data: { ...parsed.data, resume: parsed.data.resume ?? null, status: 'PENDING' },
+        data: { fullName, nationalId, mobile, city, field, resume: resume ?? null, hedaTrackingCode, hedaVerifiedAt: new Date(), status: 'PENDING' },
       });
-      await queueReport('WORKER', `درخواست مجدد همکاری ${parsed.data.fullName}`, [
-        `نام: ${parsed.data.fullName} | کد ملی: ${parsed.data.nationalId}`,
-        `موبایل: ${parsed.data.mobile} | شهر: ${parsed.data.city} | رشته: ${parsed.data.field}`,
-        parsed.data.resume ? `سوابق: ${parsed.data.resume}` : '',
+      await queueReport('WORKER', `درخواست مجدد همکاری ${fullName}`, [
+        `نام: ${fullName} | کد ملی: ${nationalId}`,
+        `موبایل: ${mobile} | شهر: ${city} | رشته: ${field}`,
+        resume ? `سوابق: ${resume}` : '',
+        `احراز هویت هدا ✓ کد پیگیری: ${hedaTrackingCode}`,
         `زمان: ${formatJalaliTime(new Date())}`,
       ].filter(Boolean).join('\n'));
       return NextResponse.json({ ok: true, status: 'PENDING' });
@@ -47,19 +55,20 @@ export async function POST(req: Request) {
   }
 
   await db.worker.create({
-    data: { ...parsed.data, resume: parsed.data.resume ?? null, status: 'PENDING' },
+    data: { fullName, nationalId, mobile, city, field, resume: resume ?? null, hedaTrackingCode, hedaVerifiedAt: new Date(), status: 'PENDING' },
   });
   await queueReport(
     'WORKER',
-    `درخواست جذب همکار جدید — ${parsed.data.fullName}`,
+    `درخواست جذب همکار جدید — ${fullName}`,
     [
-      `نام: ${parsed.data.fullName} | کد ملی: ${parsed.data.nationalId}`,
-      `موبایل: ${parsed.data.mobile} | شهر: ${parsed.data.city}`,
-      `رشتهٔ تخصصی: ${parsed.data.field}`,
-      parsed.data.resume ? `سوابق: ${parsed.data.resume}` : '',
+      `نام: ${fullName} | کد ملی: ${nationalId}`,
+      `موبایل: ${mobile} | شهر: ${city}`,
+      `رشتهٔ تخصصی: ${field}`,
+      resume ? `سوابق: ${resume}` : '',
+      `احراز هویت هدا ✓ کد پیگیری: ${hedaTrackingCode}`,
       `زمان: ${formatJalaliTime(new Date())}`,
     ].filter(Boolean).join('\n')
   );
-  await logActivity('CUSTOMER', `درخواست جذب همکار: ${parsed.data.fullName}`, `رشته: ${parsed.data.field} | شهر: ${parsed.data.city}`);
+  await logActivity('CUSTOMER', `درخواست جذب همکار: ${fullName} (احراز هویت هدا ✓)`, `رشته: ${field} | شهر: ${city} | کد پیگیری هدا: ${hedaTrackingCode}`);
   return NextResponse.json({ ok: true, status: 'PENDING' });
 }

@@ -165,6 +165,8 @@ model Worker {
   id         String      @id @default(cuid())
   fullName   String
   nationalId String      @unique
+  hedaTrackingCode String? // پیام ۴۹: کد پیگیری احراز هویت سامانهٔ هدا — ثبت‌نام همکار ملزم به احراز هویت است
+  hedaVerifiedAt   DateTime? // پیام ۴۹: زمان اعلام تکمیل احراز هویت هدا
   mobile     String
   city       String
   field      String // رشتهٔ تخصصی
@@ -725,6 +727,8 @@ model Partner {
   fullName       String
   mobile         String   @unique
   nationalId     String?  @unique
+  hedaTrackingCode String? // پیام ۴۹: کد پیگیری احراز هویت سامانهٔ هدا (sabteahval.ir) — ثبت‌نام همکار ملزم به احراز هویت است
+  hedaVerifiedAt   DateTime? // پیام ۴۹: زمان اعلام تکمیل احراز هویت هدا در ثبت‌نام
   passHash       String // sha256(salt + password) — همان الگوریتم پنل مدیریت
   city           String?
   field          String? // رشتهٔ تخصصی (همکار فنی)

@@ -16,11 +16,59 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, HandHeart, BadgeCheck, Send, Users, QrCode, Copy, Sparkles, Wallet } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Loader2, HandHeart, BadgeCheck, Send, Users, QrCode, Copy, Sparkles, Wallet, ShieldCheck, ExternalLink } from 'lucide-react';
 import { useAs } from './store';
 import { t } from './i18n';
+import { nationalIdValid, HEDA_URL } from '@/lib/nationalId';
 
 const REF_KEY = 'chizini-ref';
+
+// ─── پیام ۴۹: الزام احراز هویت سامانهٔ هدا (sabteahval.ir) ──────────────────
+// دستور مالک: «ثبت نام همکاران ملزم به احراز هویت در سامانه هدا می‌باشد.» —
+// هر دو فرم (همکار فنی و همکار بازاریابی/معرف) همین بلوک را می‌بینند؛
+// بدون کد پیگیری هدا و تیک تأیید، ثبت‌نام در سرور هم پذیرفته نمی‌شود.
+function HedaVerifyBlock({ isFa, tracking, setTracking, confirmed, setConfirmed, showTrackingError }: {
+  isFa: boolean;
+  tracking: string;
+  setTracking: (v: string) => void;
+  confirmed: boolean;
+  setConfirmed: (v: boolean) => void;
+  showTrackingError: boolean;
+}) {
+  return (
+    <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3 sm:p-4">
+      <p className="flex items-center gap-2 text-sm font-extrabold">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+        {isFa ? 'احراز هویت سامانهٔ هدا — الزامی برای ثبت‌نام همکاران' : 'Heda identity verification — required for partner signup'}
+      </p>
+      <p className="text-[11px] leading-5 text-muted-foreground">
+        {isFa
+          ? 'ثبت‌نام همکاران ملزم به احراز هویت در سامانهٔ هدا است. ابتدا در سامانهٔ هدا (سازمان ثبت احوال — sabteahval.ir) احراز هویت را کامل کنید، سپس کد پیگیری آن را در همین فرم ثبت کنید. بدون احراز هویت، ثبت‌نام ذخیره نمی‌شود.'
+          : 'Partner signup requires identity verification in the Heda system. Complete verification at sabteahval.ir first, then enter its tracking code here. Without it, signup will not be saved.'}
+      </p>
+      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(HEDA_URL, '_blank', 'noopener')}>
+        <ExternalLink className="h-3.5 w-3.5" />
+        {isFa ? 'ورود به سامانهٔ هدا (sabteahval.ir)' : 'Open Heda system (sabteahval.ir)'}
+      </Button>
+      <div className="space-y-1.5">
+        <Label>{isFa ? 'کد پیگیری احراز هویت هدا *' : 'Heda verification tracking code *'}</Label>
+        <Input dir="ltr" className="ltr-num text-start" inputMode="numeric" maxLength={60} value={tracking} onChange={(e) => setTracking(e.target.value.trim())} placeholder={isFa ? 'کد پیگیری/رسید احراز هویت' : 'Verification tracking code'} />
+        {showTrackingError && tracking.trim().length < 4 && (
+          <p className="text-xs font-semibold text-destructive">{isFa ? 'کد پیگیری احراز هویت هدا الزامی است' : 'Heda tracking code is required'}</p>
+        )}
+      </div>
+      <label className="flex cursor-pointer items-start gap-2 text-xs leading-5">
+        <Checkbox checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} className="mt-0.5" />
+        <span>
+          {isFa
+            ? 'احراز هویت من در سامانهٔ هدا با موفقیت انجام شده است و مشخصات واردشده با کارت ملی من مطابقت دارد.'
+            : 'My Heda identity verification is complete and the entered details match my national ID card.'}
+        </span>
+      </label>
+    </div>
+  );
+}
 
 export default function Join() {
   const { lang } = useAs();
@@ -101,7 +149,9 @@ export default function Join() {
 
 // ─── فرم همکار فنی (قبلی) ────────────────────────────────────────────────────
 function TechJoin({ isFa, lang }: { isFa: boolean; lang: 'fa' | 'en' }) {
-  const [form, setForm] = useState({ fullName: '', nationalId: '', mobile: '', city: '', field: '', resume: '' });
+  const [form, setForm] = useState({ fullName: '', nationalId: '', mobile: '', city: '', field: '', resume: '', hedaTracking: '' });
+  const [hedaConfirmed, setHedaConfirmed] = useState(false);
+  const [tried, setTried] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -110,14 +160,18 @@ function TechJoin({ isFa, lang }: { isFa: boolean; lang: 'fa' | 'en' }) {
     const e: Record<string, string> = {};
     if (form.fullName.trim().length < 3) e.fullName = isFa ? 'نام و نام خانوادگی کامل را وارد کنید' : 'Enter full name';
     if (!/^\d{10}$/.test(form.nationalId.trim())) e.nationalId = isFa ? 'کد ملی باید دقیقاً ۱۰ رقم باشد' : 'National ID must be exactly 10 digits';
+    else if (!nationalIdValid(form.nationalId.trim())) e.nationalId = isFa ? 'کد ملی نامعتبر است — مطابق الگوریتم کد ملی ایران نیست' : 'Invalid Iranian national ID (checksum failed)';
     if (!/^09\d{9}$/.test(form.mobile.trim())) e.mobile = isFa ? 'تلفن همراه باید ۱۱ رقم و با ۰۹ شروع شود' : 'Mobile must be 11 digits starting with 09';
     if (form.city.trim().length < 2) e.city = isFa ? 'شهر را وارد کنید' : 'Enter your city';
     if (form.field.trim().length < 2) e.field = isFa ? 'رشتهٔ تخصصی را وارد کنید' : 'Enter your specialty';
+    if (form.hedaTracking.trim().length < 4) e.hedaTracking = isFa ? 'کد پیگیری احراز هویت هدا الزامی است' : 'Heda verification tracking code is required';
+    if (!hedaConfirmed) e.hedaConfirmed = isFa ? 'احراز هویت در سامانهٔ هدا الزامی است — تیک تأیید را بزنید' : 'Heda identity verification is required';
     setErrors(e);
     return Object.keys(e).length === 0;
   }
 
   async function submit() {
+    setTried(true);
     if (!validate()) return;
     setBusy(true);
     try {
@@ -131,6 +185,8 @@ function TechJoin({ isFa, lang }: { isFa: boolean; lang: 'fa' | 'en' }) {
           city: form.city.trim(),
           field: form.field.trim(),
           resume: form.resume.trim() || null,
+          hedaTrackingCode: form.hedaTracking.trim(),
+          hedaConfirmed,
         }),
       });
       const d = await res.json();
@@ -166,6 +222,9 @@ function TechJoin({ isFa, lang }: { isFa: boolean; lang: 'fa' | 'en' }) {
               <div className="space-y-1.5">
                 <Label htmlFor="j-nid">{t('nationalId', lang)} *</Label>
                 <Input id="j-nid" className="ltr-num text-start" dir="ltr" inputMode="numeric" maxLength={10} value={form.nationalId} onChange={(e) => setForm((f) => ({ ...f, nationalId: e.target.value.replace(/\D/g, '') }))} />
+                {form.nationalId.length === 10 && !nationalIdValid(form.nationalId) && (
+                  <p className="text-xs font-semibold text-destructive">{isFa ? 'کد ملی نامعتبر است' : 'Invalid national ID'}</p>
+                )}
                 <Err k="nationalId" />
               </div>
               <div className="space-y-1.5">
@@ -188,6 +247,11 @@ function TechJoin({ isFa, lang }: { isFa: boolean; lang: 'fa' | 'en' }) {
               <Label htmlFor="j-resume">{t('joinResume', lang)}</Label>
               <Textarea id="j-resume" rows={4} value={form.resume} onChange={(e) => setForm((f) => ({ ...f, resume: e.target.value }))} placeholder={t('joinResumeHint', lang)} />
             </div>
+            {/* پیام ۴۹: الزام احراز هویت سامانهٔ هدا */}
+            <HedaVerifyBlock isFa={isFa} tracking={form.hedaTracking} setTracking={(v) => setForm((f) => ({ ...f, hedaTracking: v }))} confirmed={hedaConfirmed} setConfirmed={setHedaConfirmed} showTrackingError={tried} />
+            {tried && !hedaConfirmed && (
+              <p className="text-xs font-semibold text-destructive">{isFa ? 'احراز هویت در سامانهٔ هدا الزامی است — تیک تأیید را بزنید' : 'Heda identity verification is required'}</p>
+            )}
             <Button className="w-full gap-2 font-bold" onClick={submit} disabled={busy}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               {t('joinSubmit', lang)}
@@ -202,12 +266,24 @@ function TechJoin({ isFa, lang }: { isFa: boolean; lang: 'fa' | 'en' }) {
 // ─── ثبت‌نام فوری همکار/معرف + صدور کد معرف و QR ────────────────────────────
 function PartnerJoin({ isFa }: { isFa: boolean }) {
   const [kind, setKind] = useState<'HAMKAR' | 'MOAREF'>('MOAREF');
-  const [form, setForm] = useState({ fullName: '', mobile: '', nationalId: '', password: '', city: '', field: '' });
+  const [form, setForm] = useState({ fullName: '', mobile: '', nationalId: '', password: '', city: '', field: '', hedaTracking: '' });
+  const [hedaConfirmed, setHedaConfirmed] = useState(false);
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ code: string; link: string; qrUrl: string; rules: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   async function submit() {
+    setTried(true);
+    // پیام ۴۹: کد ملی معتبر + کد پیگیری هدا + تیک تأیید — پیش از ارسال بررسی می‌شود
+    if (!/^\d{10}$/.test(form.nationalId.trim()) || !nationalIdValid(form.nationalId.trim())) {
+      toast.error(isFa ? 'کد ملی نامعتبر است — باید ۱۰ رقم و مطابق الگوریتم کد ملی ایران باشد' : 'Invalid Iranian national ID');
+      return;
+    }
+    if (form.hedaTracking.trim().length < 4 || !hedaConfirmed) {
+      toast.error(isFa ? 'احراز هویت در سامانهٔ هدا الزامی است — کد پیگیری را وارد و تیک تأیید را بزنید' : 'Heda identity verification is required');
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch('/api/join', {
@@ -217,7 +293,9 @@ function PartnerJoin({ isFa }: { isFa: boolean }) {
           kind,
           fullName: form.fullName.trim(),
           mobile: form.mobile.trim(),
-          nationalId: form.nationalId.trim() || null,
+          nationalId: form.nationalId.trim(),
+          hedaTrackingCode: form.hedaTracking.trim(),
+          hedaConfirmed,
           password: form.password,
           city: form.city.trim() || null,
           field: kind === 'HAMKAR' ? (form.field.trim() || null) : null,
@@ -280,8 +358,11 @@ function PartnerJoin({ isFa }: { isFa: boolean }) {
             <Input className="ltr-num text-start" dir="ltr" inputMode="tel" maxLength={11} placeholder="09xxxxxxxxx" value={form.mobile} onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value.replace(/\D/g, '') }))} />
           </div>
           <div className="space-y-1.5">
-            <Label>{isFa ? 'کد ملی (اختیاری — برای اتصال به سفارش‌های فنی)' : 'National ID (optional)'}</Label>
+            <Label>{isFa ? 'کد ملی * (احراز هویت سامانهٔ هدا)' : 'National ID * (Heda verification)'}</Label>
             <Input className="ltr-num text-start" dir="ltr" inputMode="numeric" maxLength={10} value={form.nationalId} onChange={(e) => setForm((f) => ({ ...f, nationalId: e.target.value.replace(/\D/g, '') }))} />
+            {form.nationalId.length === 10 && !nationalIdValid(form.nationalId) && (
+              <p className="text-xs font-semibold text-destructive">{isFa ? 'کد ملی نامعتبر است' : 'Invalid national ID'}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label>{isFa ? 'رمز عبور پنل * (حداقل ۶)' : 'Panel password * (min 6)'}</Label>
@@ -298,7 +379,12 @@ function PartnerJoin({ isFa }: { isFa: boolean }) {
             </div>
           )}
         </div>
-        <Button className="w-full gap-2 font-bold" onClick={submit} disabled={busy || form.fullName.trim().length < 3 || !/^09\d{9}$/.test(form.mobile) || form.password.length < 6}>
+        {/* پیام ۴۹: الزام احراز هویت سامانهٔ هدا */}
+        <HedaVerifyBlock isFa={isFa} tracking={form.hedaTracking} setTracking={(v) => setForm((f) => ({ ...f, hedaTracking: v }))} confirmed={hedaConfirmed} setConfirmed={setHedaConfirmed} showTrackingError={tried} />
+        {tried && !hedaConfirmed && (
+          <p className="text-xs font-semibold text-destructive">{isFa ? 'احراز هویت در سامانهٔ هدا الزامی است — تیک تأیید را بزنید' : 'Heda identity verification is required'}</p>
+        )}
+        <Button className="w-full gap-2 font-bold" onClick={submit} disabled={busy || form.fullName.trim().length < 3 || !/^09\d{9}$/.test(form.mobile) || form.password.length < 6 || !/^\d{10}$/.test(form.nationalId) || form.hedaTracking.trim().length < 4 || !hedaConfirmed}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
           {isFa ? 'دریافت کد معرف + QR' : 'Get my referral code + QR'}
         </Button>

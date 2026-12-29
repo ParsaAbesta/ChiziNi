@@ -6,6 +6,7 @@ import { ensureBootstrap } from '@/lib/bootstrap';
 import { getSettings } from '@/lib/settings';
 import { logActivity } from '@/lib/reports';
 import { partnerReferralLink } from '@/lib/partner';
+import { nationalIdValid, NATIONAL_ID_MSG, HEDA_TRACKING_MSG, HEDA_CONFIRM_MSG } from '@/lib/nationalId';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,13 +14,18 @@ const schema = z.object({
   kind: z.enum(['HAMKAR', 'MOAREF']),
   fullName: z.string().trim().min(3).max(120),
   mobile: z.string().trim().regex(/^09\d{9}$/, 'تلفن همراه باید ۱۱ رقم و با ۰۹ شروع شود'),
-  nationalId: z.string().trim().regex(/^\d{10}$/).optional().nullable(),
+  // پیام ۴۹: کد ملی همکار اجباری + اعتبارسنجی الگوریتم کد ملی ایران
+  nationalId: z.string().trim().regex(/^\d{10}$/, 'کد ملی باید دقیقاً ۱۰ رقم باشد').refine(nationalIdValid, NATIONAL_ID_MSG),
+  // پیام ۴۹: احراز هویت سامانهٔ هدا (sabteahval.ir) الزامی است
+  hedaTrackingCode: z.string().trim().min(4, HEDA_TRACKING_MSG).max(60),
+  hedaConfirmed: z.boolean().refine((v) => v, HEDA_CONFIRM_MSG),
   password: z.string().min(6).max(60),
   city: z.string().trim().max(60).optional().nullable(),
   field: z.string().trim().max(80).optional().nullable(),
 });
 
-/** POST /api/join — بخش جذب همکار: ثبت‌نام همکار (فنی) یا معرف + صدور کد معرف و QR */
+/** POST /api/join — بخش جذب همکار: ثبت‌نام همکار (فنی) یا معرف + صدور کد معرف و QR
+ *  پیام ۴۹: ثبت‌نام ملزم به احراز هویت سامانهٔ هدا — کد ملی معتبر + کد پیگیری هدا + تیک تأیید */
 export async function POST(req: Request) {
   await ensureBootstrap();
   const parsed = schema.safeParse(await req.json().catch(() => null));
@@ -32,23 +38,22 @@ export async function POST(req: Request) {
   if (dupMobile) {
     return NextResponse.json({ error: 'DUPLICATE', message: 'این شماره موبایل قبلاً ثبت شده است — وارد پنل همکار شوید' }, { status: 409 });
   }
-  if (d.nationalId) {
-    const dupNat = await db.partner.findUnique({ where: { nationalId: d.nationalId }, select: { id: true } });
-    if (dupNat) {
-      return NextResponse.json({ error: 'DUPLICATE', message: 'این کد ملی قبلاً ثبت شده است' }, { status: 409 });
-    }
+  const dupNat = await db.partner.findUnique({ where: { nationalId: d.nationalId }, select: { id: true } });
+  if (dupNat) {
+    return NextResponse.json({ error: 'DUPLICATE', message: 'این کد ملی قبلاً ثبت شده است' }, { status: 409 });
   }
 
   const created = await createPartner({
     kind: d.kind,
     fullName: d.fullName,
     mobile: d.mobile,
-    nationalId: d.nationalId ?? null,
+    nationalId: d.nationalId,
+    hedaTrackingCode: d.hedaTrackingCode,
     password: d.password,
     city: d.city ?? null,
     field: d.field ?? null,
   });
-  await logActivity('PARTNER', `ثبت‌نام جدید ${d.kind === 'HAMKAR' ? 'همکار فنی' : 'معرف'} — ${created.code}`, d.fullName);
+  await logActivity('PARTNER', `ثبت‌نام جدید ${d.kind === 'HAMKAR' ? 'همکار فنی' : 'معرف'} — ${created.code} (احراز هویت هدا ✓ کد پیگیری: ${d.hedaTrackingCode})`, d.fullName);
 
   const origin = process.env.PUBLIC_BASE_URL || 'https://www.chizini.ir';
   const link = partnerReferralLink(created.code, origin);

@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   const partners = await db.partner.findMany({
     orderBy: { createdAt: 'desc' },
     take: 200,
-    select: { id: true, code: true, kind: true, fullName: true, mobile: true, nationalId: true, city: true, field: true, active: true, balance: true, totalEarned: true, commissionPaid: true, linkedWorkerId: true, createdAt: true, lastLoginAt: true },
+    select: { id: true, code: true, kind: true, fullName: true, mobile: true, nationalId: true, hedaTrackingCode: true, hedaVerifiedAt: true, city: true, field: true, active: true, balance: true, totalEarned: true, commissionPaid: true, linkedWorkerId: true, createdAt: true, lastLoginAt: true },
   });
   const spendRows = await Promise.all(partners.map((p) => referredApprovedSpend(p.code)));
   const withStats = partners.map((p, i) => ({
