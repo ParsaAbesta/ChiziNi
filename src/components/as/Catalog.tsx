@@ -435,16 +435,20 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
                     <DialogDescription className="text-start leading-7 pt-2">{svcDesc(s, lang)}</DialogDescription>
                   </DialogHeader>
                   <Separator />
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">{t('baseRate', lang)}:</span>
-                    <span className="font-bold text-primary">
-                      {s.isMisc
-                        ? (lang === 'fa' ? 'قیمت‌گذاری کارشناسی' : 'Expert pricing')
-                        : s.percentValue != null
-                          ? `${faDigits(s.percentValue.toLocaleString('en-US', { maximumFractionDigits: 2 }))}٪ ${t('percentLbl', lang)}`
-                          : `${money(s.baseRate, lang)} ${curLabel(s.currency, lang)}`}
-                    </span>
-                  </div>
+                  {/* پیام ۴۸: نرخ پایه فقط وقتی ریز جزئیاتی وجود ندارد نمایش داده می‌شود —
+                      با ریز جزئیات، قیمت فقط در سطح ریز جزئیات است (دستور مالک) */}
+                  {details.length === 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">{t('baseRate', lang)}:</span>
+                      <span className="font-bold text-primary">
+                        {s.isMisc
+                          ? (lang === 'fa' ? 'قیمت‌گذاری کارشناسی' : 'Expert pricing')
+                          : s.percentValue != null
+                            ? `${faDigits(s.percentValue.toLocaleString('en-US', { maximumFractionDigits: 2 }))}٪ ${t('percentLbl', lang)}`
+                            : `${money(s.baseRate, lang)} ${curLabel(s.currency, lang)}`}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{t('modeLabel', lang)}:</span>
                     <span className="font-semibold">{s.remoteCapable ? t('remoteOk', lang) : t('remoteNo', lang)}</span>
@@ -479,7 +483,8 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
             >
               <span className="flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5" />
-                {t('detailsCount', lang)} ({faDigits(details.length)})
+                {/* پیام ۴۸: تیتر بخش حاوی قیمت‌ها — «ریز جزئیات و قیمت‌ها» */}
+                {t('detailsPricing', lang)} ({faDigits(details.length)})
                 {selIds.length > 0 && <Badge className="h-4 px-1.5 text-[10px]">{faDigits(selIds.length)}</Badge>}
               </span>
               <span className="text-[10px] opacity-80">{openDetails ? '▲' : '▼'}</span>
@@ -536,11 +541,23 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
 
         <div className="mt-auto flex items-center justify-between gap-2">
           <div>
-            <p className="text-sm font-extrabold text-brand-orange">{priceLabel(s, lang)}</p>
-            {!s.isMisc && (
-              <p className="text-[10px] text-muted-foreground">
-                {s.percentValue != null ? t('percentUnit', lang) : curLabel(s.currency, lang)}
+            {/* پیام ۴۸ (دستور مالک): «بر روی نمایش زیرشاخه‌ها (زیرگروه‌ها) قیمت نداشته باشد،
+                ریز جزئیات قیمت داشته باشد» — کارت خدمت خودش قیمت عددی نشان نمی‌دهد؛
+                قیمت‌ها فقط در ریز جزئیاتِ همان خدمت است. خدمت بدون ریز جزئیات نرخ پایه را نگه می‌دارد. */}
+            {details.length > 0 ? (
+              <p className="flex items-center gap-1 text-[11px] font-bold leading-5 text-primary">
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                {t('priceInDetails', lang)}
               </p>
+            ) : (
+              <>
+                <p className="text-sm font-extrabold text-brand-orange">{priceLabel(s, lang)}</p>
+                {!s.isMisc && (
+                  <p className="text-[10px] text-muted-foreground">
+                    {s.percentValue != null ? t('percentUnit', lang) : curLabel(s.currency, lang)}
+                  </p>
+                )}
+              </>
             )}
           </div>
           {inCart ? (

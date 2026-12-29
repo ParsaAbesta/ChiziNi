@@ -444,6 +444,9 @@ export const DICT = {
   editionWORLD: { fa: 'نسخهٔ جهانی', en: 'World edition' },
   editionHint: { fa: 'نسخهٔ ایران فارسی (fa) — نسخهٔ جهانی انگلیسی (en)؛ قیمت‌های نسخهٔ جهانی به دلار آمریکا است.', en: 'Iran edition is Persian (fa) — World edition is English (en); World prices are in USD.' },
   detailsCount: { fa: 'ریز جزئیات', en: 'Fine details' },
+  // پیام ۴۸ (۱۴۰۵/۱۰/۰۸) — دستور مالک: «بر روی نمایش زیرشاخه‌ها (زیرگروه‌ها) قیمت نداشته باشد، ریز جزئیات قیمت داشته باشد»
+  detailsPricing: { fa: 'ریز جزئیات و قیمت‌ها', en: 'Fine details & pricing' },
+  priceInDetails: { fa: 'قیمت‌ها در ریز جزئیات همین خدمت', en: 'Prices are in the fine details' },
   detailsTitle: { fa: 'ریز جزئیات را تیک بزنید و تعداد بدهید', en: 'Tick fine details and set quantity' },
   unitLbl: { fa: 'عدد', en: 'pcs' },
   addDetailBtn: { fa: '[+] افزودن ریز جزئیات', en: '[+] Add fine detail' },

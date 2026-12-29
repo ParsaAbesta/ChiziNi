@@ -185,7 +185,12 @@ function OrderDialog({ p, lang, minInvoice, onClose }: { p: ProductLite; lang: '
       <ArtWatermark subject={subjectForProduct(p.category, p.key)} className="rounded-lg" />
       <DialogHeader className="relative">
         <DialogTitle className="flex items-center gap-2">
-          <ArtTile subject={subjectForProduct(p.category, p.key)} className="h-9 w-9" />
+          {/* پیام ۴۸: عکس واقعی کالا در پروندهٔ سفارش هم — نه فقط کاشی هنری */}
+          {p.section === 'GOODS' ? (
+            <GoodsImage category={p.category} name={fa ? p.nameFa : p.nameEn} productKey={p.key} className="h-9 w-9" />
+          ) : (
+            <ArtTile subject={subjectForProduct(p.category, p.key)} className="h-9 w-9" />
+          )}
           {t('productOrder', lang)} — {fa ? p.nameFa : p.nameEn}
         </DialogTitle>
         <DialogDescription className="text-start leading-6 pt-1">{fa ? p.descFa : p.descEn}</DialogDescription>
@@ -378,9 +383,10 @@ function ProductCard({ p, lang, onOrder }: { p: ProductLite; lang: 'fa' | 'en'; 
     <Card className="cn-glass cn-tilt3d cn-enter group relative">
       <CardContent className="flex h-full flex-col gap-3 p-4">
         <div className="flex items-start gap-3">
-          {/* پیام ۳۰: کالا ← عکس واقعی دسته (فالبک: کاشی هنری) | نرم‌افزار/تولیدات ← کاشی هنری */}
+          {/* پیام ۳۰: کالا ← عکس واقعی دسته (فالبک: کاشی هنری) | نرم‌افزار/تولیدات ← کاشی هنری
+              پیام ۴۸: عکس اختصاصی هر کالا (/goods-img/products/<key>.jpg) ← عکس دسته ← کاشی هنری */}
           {p.section === 'GOODS' ? (
-            <GoodsImage category={p.category} name={fa ? p.nameFa : p.nameEn} className="h-14 w-14" />
+            <GoodsImage category={p.category} name={fa ? p.nameFa : p.nameEn} productKey={p.key} className="h-14 w-14" />
           ) : (
             <ArtTile subject={subjectForProduct(p.category, p.key)} className="h-12 w-12" />
           )}

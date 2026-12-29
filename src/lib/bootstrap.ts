@@ -478,6 +478,7 @@ export async function ensureBootstrap(): Promise<void> {
 
     // ۱۰) نسخهٔ سامانه — خودترمیم در برابر مرحلهٔ fix_version وِرک‌فلو
     if (s.VERSION !== 'v1.6.3') await setSetting('VERSION', 'v1.6.3'); // پیام ۴۷ — دسته‌بندی دقیق میز خدمات (۱۶ دسته × ۱۰۸ زیرگروه)
+    if (s.VERSION !== 'v1.6.4') await setSetting('VERSION', 'v1.6.4'); // پیام ۴۸ — قیمت فقط در ریز جزئیات + تصاویر اختصاصی ۱۴۲ کالا
 
     done = true;
   } catch {
