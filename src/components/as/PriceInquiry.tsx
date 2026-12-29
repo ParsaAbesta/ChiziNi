@@ -51,6 +51,19 @@ export function InquiryNoteButton({ productKey, serviceKey }: { productKey?: str
   );
 }
 
+/** بنر توضیحات قیمت — دستور مالک: «این توضیحات در همه ی بخش ها و دسته ها اعمال شوند»
+ *  نوار فشردهٔ متن نوسان بازار؛ در بالای میز خدمات (همهٔ دسته‌ها)، میز کالا (کالاها + تولیدات)،
+ *  ترمینال بازار، پروفرما سفارش و سفارش‌گیر (SG) نمایش داده می‌شود. دکمهٔ استعلام فقط کنار هر آیتم است. */
+export function PriceDisclaimerBanner({ className = '' }: { className?: string }) {
+  const { lang } = useAs();
+  return (
+    <div className={`flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 ${className}`}>
+      <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+      <p className="text-[11px] font-medium leading-5 text-amber-900 dark:text-amber-200">{t('inquiryNote', lang)}</p>
+    </div>
+  );
+}
+
 function InquiryDialog({ productKey, serviceKey, onClose }: { productKey?: string; serviceKey?: string; onClose: () => void }) {
   const { lang } = useAs();
   const fa = lang === 'fa';

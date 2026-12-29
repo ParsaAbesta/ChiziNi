@@ -14,6 +14,7 @@ import { t } from './i18n';
 import { money, moneyLabel, faDigits, svcName, type ServiceLite } from './util';
 import { ArtTile, ArtWatermark, subjectForService } from './artwork'; // پیام ۲۷ (v11): آیکون طراحی‌شده + واترمارک هر خدمت
 import GatewayDialog from './Gateway';
+import { PriceDisclaimerBanner } from './PriceInquiry'; // دستور مالک: توضیحات نوسان بازار در همهٔ بخش‌ها
 import Sofareshgir from './Sofareshgir'; // ادغام سفارش‌گیر (SG v0.2): همهٔ آپشن‌ها داخل بخش ثبت سفارش
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -549,6 +550,8 @@ export default function OrderWizard() {
                   <span className="font-bold">{t('fTotal', lang)}</span>
                   <b className="ltr-num text-primary" dir="ltr">{money(quote.total, lang)} {moneyLabel(lang)}</b>
                 </p>
+                {/* دستور مالک «این توضیحات در همه ی بخش ها و دسته ها اعمال شوند»: بنر توضیحات قیمت کنار جمع فاکتور */}
+                <PriceDisclaimerBanner className="mt-2" />
                 <p className="mt-2 rounded-lg bg-secondary/60 p-2 text-[10px] leading-5 text-muted-foreground">{t('quoteNote', lang)}</p>
               </div>
             )}

@@ -13,7 +13,7 @@ import { ArtTile, ArtWatermark, subjectForService } from './artwork'; // پیا�
 import { normalizeFa, scoreDoc, rankDocs, preNormDoc, prepareQuery, SEARCH_MIN_SCORE } from '@/lib/searchEngine'; // پیام ۳۳/۳۵: موتور مشترک جستجو
 import { MIZKALA_PUBLIC_ENABLE } from '@/lib/constants'; // پیام ۳۱/۳۳: چیپ «کالاهای مرتبط» فقط وقتی میز کالا روشن است
 import { GetAppSection } from './GetApp';
-import { InquiryNoteButton } from './PriceInquiry'; // پیام ۴۳: استعلام قیمت روز کنار هر خدمت
+import { InquiryNoteButton, PriceDisclaimerBanner } from './PriceInquiry'; // پیام ۴۳: استعلام قیمت روز کنار هر خدمت + بنر توضیحات قیمت در همهٔ دسته‌ها
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -751,6 +751,8 @@ export default function Catalog() {
           )}
         </div>
 
+        {/* دستور مالک «این توضیحات در همه ی بخش ها و دسته ها اعمال شوند»: بنر توضیحات قیمت بالای همهٔ دسته‌ها و نتایج جستجو */}
+        <PriceDisclaimerBanner className="mt-3" />
 
         {!services ? (
           <div className="mt-8 flex items-center justify-center gap-2 text-muted-foreground">

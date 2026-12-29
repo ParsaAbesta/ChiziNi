@@ -13,6 +13,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardList, Loader2, PackageSea
 import { useAs } from './store';
 import { SgArtTile } from './artwork-sg';
 import { SgInvoiceView, type SgOrderView } from './SgInvoice';
+import { PriceDisclaimerBanner } from './PriceInquiry'; // دستور مالک: توضیحات نوسان بازار در همهٔ بخش‌ها
 import { SG_KIND_FA, SG_GROUPS_FA, SG_GROUPS_EN, SG_SMS_ANNOUNCE_NUMBER, SG_BANK_ACCOUNTS } from '@/lib/sg';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -353,6 +354,9 @@ export default function Sofareshgir({ embedded = false, standalone = false }: { 
           </div>
         ))}
       </div>
+
+      {/* دستور مالک «این توضیحات در همه ی بخش ها و دسته ها اعمال شوند»: بنر توضیحات قیمت در همهٔ مراحل سفارش‌گیر */}
+      <PriceDisclaimerBanner className="mb-3" />
 
       {/* ── مرحله ۱: انتخاب خدمت */}
       {step === 1 ? (

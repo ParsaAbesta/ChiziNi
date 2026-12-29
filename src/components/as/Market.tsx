@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { t } from './i18n';
 import { faDigits, money } from './util';
 import { useAs } from './store';
+import { PriceDisclaimerBanner } from './PriceInquiry'; // دستور مالک: توضیحات نوسان بازار در همهٔ بخش‌ها
 
 interface Quote {
   slug: string;
@@ -79,6 +80,9 @@ export default function Market() {
           <span className="hidden sm:inline">{fa ? 'بروزرسانی' : 'Refresh'}</span>
         </Button>
       </div>
+
+      {/* دستور مالک «این توضیحات در همه ی بخش ها و دسته ها اعمال شوند»: بنر توضیحات قیمت در ترمینال بازار */}
+      <PriceDisclaimerBanner className="mt-3" />
 
       {quotes === null ? (
         <div className="mt-10 flex items-center justify-center gap-2 text-muted-foreground">

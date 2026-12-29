@@ -7,7 +7,7 @@ import { t } from './i18n';
 import { money, moneyLabel, ProductIconView, faDigits } from './util';
 import { ArtTile, ArtWatermark, subjectForProduct } from './artwork'; // پیام ۲۷ (v11): آیکون طراحی‌شده + واترمارک هر کالا
 import GoodsImage from './GoodsImage'; // پیام ۳۰: تصاویر واقعی کالاها (/goods-img)
-import { InquiryNoteButton } from './PriceInquiry'; // پیام ۴۳: استعلام قیمت روز کنار هر کالا
+import { InquiryNoteButton, PriceDisclaimerBanner } from './PriceInquiry'; // پیام ۴۳: استعلام قیمت روز کنار هر کالا + بنر توضیحات قیمت
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -471,6 +471,9 @@ export default function Products({ own: ownView = false }: { own?: boolean } = {
           <p className="mt-3 text-sm sm:text-base leading-7 opacity-90">{t('productsSub', lang)}</p>
         </div>
       </section>
+
+      {/* دستور مالک «این توضیحات در همه ی بخش ها و دسته ها اعمال شوند»: بنر توضیحات قیمت در میز کالا (کالاها + تولیدات) */}
+      <PriceDisclaimerBanner className="mt-4" />
 
       {disabledNote && (
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-900 dark:text-amber-200">
