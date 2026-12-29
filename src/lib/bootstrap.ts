@@ -340,38 +340,54 @@ export async function ensureBootstrap(): Promise<void> {
       }
     }
 
-    // ۹) پیام ۴۴ بند ۷ (۱۴۰۵/۱۰/۰۷) — «میز محصولات و تولیدات را موقتا خالی کن تا فایل های مورد
-    //    نظر را برایت ارسال کنم» (دستور مالک):
-    //    • کلید toggle: PRODUCTS_EMPTY_MODE — پیش‌فرض راه‌اندازی اول = '1' (حالت خالی فعال).
-    //    • در «هر» راه‌اندازی تا وقتی '1' است، همهٔ کالاها/تولیدات غیرفعال می‌شوند (active=false)
-    //      تا seedهای دیپلوی که کالا را دوباره upsert می‌کنند خنثی شوند؛ هیچ رکوردی حذف نمی‌شود —
-    //      سفارش‌ها، فاکتورها، استعلام‌های انبار و تاریخچهٔ قیمت کاملاً حفظ می‌شوند.
-    //    • پس از دریافت فایل‌های جدید مالک و درون‌ریزی کاتالوگ جدید: PRODUCTS_EMPTY_MODE='0'.
-    //    • /api/products هم در همین حالت پاسخ خالی + اطلاعیه برمی‌گرداند (گیت سمت API).
-    const emptyMode = (s.PRODUCTS_EMPTY_MODE == null || s.PRODUCTS_EMPTY_MODE === '')
-      ? '1' // راه‌اندازی اول — حالت خالی پیش‌فرض فعال است
-      : s.PRODUCTS_EMPTY_MODE;
-    if (emptyMode === '1' && s.PRODUCTS_EMPTY_MODE !== '1') {
-      await setSetting('PRODUCTS_EMPTY_MODE', '1');
+    // ۹) پیام ۴۴ بند ۷ (۱۴۰۵/۱۰/۰۷ — اصلاح مالک: «منظورم بخش تولیدات ما بود») —
+    //    خالی‌کردن موقتِ «فقط بخش تولیدات ما» (section OWN) تا دریافت فایل‌های جدید مالک:
+    //    • کلید toggle: OWN_EMPTY_MODE — پیش‌فرض راه‌اندازی اول = '1'.
+    //    • کلید قدیمی PRODUCTS_EMPTY_MODE (حالت خالی کل میز کالا در دیپلوی قبل) باطل و '0' می‌شود؛
+    //      کالاهای GOODS/SOFTWARE که در همان بازه غیرفعال شدند دقیقاً بازگردانده می‌شوند
+    //      (مبنای تشخیص: updatedAt >= 2026-12-29T04:50Z — بازهٔ دیپلوی خالی‌سازی سراسری 1f25237).
+    //    • در «هر» راه‌اندازی تا وقتی OWN_EMPTY_MODE='1' است، رکوردهای OWN غیرفعال می‌مانند
+    //      تا seedهای دیپلوی آن‌ها را دوباره فعال نکنند؛ هیچ رکوردی حذف نمی‌شود.
+    //    • پس از دریافت فایل‌های جدید مالک و درون‌ریزی کاتالوگ تولیدات: OWN_EMPTY_MODE='0'.
+    const OWN_EMPTY_SINCE = new Date('2026-12-29T04:50:00Z'); // بازهٔ خالی‌سازی سراسریِ بعداً اصلاح‌شده
+    if (s.PRODUCTS_EMPTY_MODE === '1') {
+      await setSetting('PRODUCTS_EMPTY_MODE', '0');
+      const restored = await db.product.updateMany({
+        where: { section: { in: ['GOODS', 'SOFTWARE'] }, active: false, updatedAt: { gte: OWN_EMPTY_SINCE } },
+        data: { active: true },
+      });
       await db.activityLog.create({
         data: {
           actor: 'SYSTEM',
-          action: 'پیام ۴۴ بند ۷ — میز محصولات و تولیدات موقتاً خالی شد (دستور مالک)',
-          detail: 'حالت خالی میز کالا فعال شد (PRODUCTS_EMPTY_MODE=1) تا فایل‌های جدید مالک دریافت و درون‌ریزی شود — سفارش‌ها و تاریخچه حفظ می‌شود',
+          action: 'اصلاح پیام ۴۴ بند ۷ — میز محصولات بازگشت؛ خالی‌سازی فقط برای «تولیدات ما»',
+          detail: `${restored.count} کالا/نرم‌افزارِ غیرفعال‌شده در بازهٔ خالی‌سازی سراسری دوباره فعال شد | بخش تولیدات ما (OWN) به دستور مالک خالی می‌ماند`,
         },
       }).catch(() => undefined);
     }
-    if (emptyMode === '1') {
+    const ownEmptyMode = (s.OWN_EMPTY_MODE == null || s.OWN_EMPTY_MODE === '')
+      ? '1' // راه‌اندازی اول — بخش «تولیدات ما» خالی است تا فایل‌های مالک برسد
+      : s.OWN_EMPTY_MODE;
+    if (ownEmptyMode === '1' && s.OWN_EMPTY_MODE !== '1') {
+      await setSetting('OWN_EMPTY_MODE', '1');
+      await db.activityLog.create({
+        data: {
+          actor: 'SYSTEM',
+          action: 'پیام ۴۴ بند ۷ — بخش «تولیدات ما» موقتاً خالی شد (دستور مالک)',
+          detail: 'OWN_EMPTY_MODE=1 — تا دریافت فایل‌های جدید مالک و درون‌ریزی کاتالوگ تولیدات؛ سفارش‌ها و تاریخچه حفظ می‌شود',
+        },
+      }).catch(() => undefined);
+    }
+    if (ownEmptyMode === '1') {
       const emptied = await db.product.updateMany({
-        where: { active: true },
+        where: { section: 'OWN', active: true },
         data: { active: false },
       });
       if (emptied.count > 0) {
         await db.activityLog.create({
           data: {
             actor: 'SYSTEM',
-            action: 'حالت خالی میز کالا — غیرفعال‌سازی کالاهای بازگشته از seed',
-            detail: `${emptied.count} کالا/تولید غیرفعال شد | PRODUCTS_EMPTY_MODE=1 — تا درون‌ریزی کاتالوگ جدید مالک`,
+            action: 'حالت خالی «تولیدات ما» — غیرفعال‌سازی اقلام بازگشته از seed',
+            detail: `${emptied.count} قلم تولید غیرفعال شد | OWN_EMPTY_MODE=1 — تا درون‌ریزی فهرست جدید مالک`,
           },
         }).catch(() => undefined);
       }

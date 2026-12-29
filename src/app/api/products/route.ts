@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSettings } from '@/lib/settings';
+import { ensureBootstrap } from '@/lib/bootstrap'; // پیام ۴۴ بند ۷ (اصلاح): مهاجرت بازگشت میز محصولات در نخستین درخواست تضمین شود
 import { isPriceFresh, freshCutoffJalaliKey, freshCutoffLabel, courierFeeFor, goodsSellBase, PRICE_RULE_MARKET_UNDERCUT } from '@/lib/inventory';
 import { HEAVY_GOODS_CATEGORIES, MIZKALA_PUBLIC_ENABLE } from '@/lib/constants';
 import { computeOfferPolicy } from '@/lib/policy';
@@ -21,27 +22,14 @@ export const dynamic = 'force-dynamic';
  *  پرده: تا مهاجرت ۴۲ کامل نشده، هیچ قیمت/موجودی‌ای عمومی نمی‌شود.
  *  سرعت: کش درون-isolate (۲ دقیقه) + کش لبهٔ s-maxage=120/SWR=3600 + fallback lastGood */
 export async function GET() {
+  // پیام ۴۴ بند ۷ (اصلاح مالک): بوت‌استرپ زودتر اجرا شود تا بازگشت کالاها بلافاصله اعمال شود
+  await ensureBootstrap();
   const s = await getSettings();
 
-  // پیام ۴۴ بند ۷ (۱۴۰۵/۱۰/۰۷) — «میز محصولات و تولیدات را موقتا خالی کن تا فایل های مورد
-  // نظر را برایت ارسال کنم» (دستور مالک): گیت سمت API — پاسخ فوری خالی + اطلاعیه، بدون کش.
-  // پس از دریافت فایل‌های جدید و درون‌ریزی کاتالوگ: PRODUCTS_EMPTY_MODE='0'.
-  if (s.PRODUCTS_EMPTY_MODE === '1') {
-    return NextResponse.json({
-      enabled: false,
-      products: [],
-      goods: [],
-      software: [],
-      own: [],
-      emptyMode: true,
-      checkout: {
-        minInvoice: parseInt(s.MIN_INVOICE_AMOUNT || '5000000', 10) || 5000000,
-        freshFromIso: s.PRICE_FRESH_FROM,
-        freshFromJalali: freshCutoffLabel(s.PRICE_FRESH_FROM),
-      },
-      notice: 'میز محصولات و تولیدات موقتاً خالی است — تا اعلام قیمت‌های جدید از سوی مدیریت (در انتظار فایل‌های جدید).',
-    });
-  }
+  // پیام ۴۴ بند ۷ (۱۴۰۵/۱۰/۰۷ — اصلاح مالک: «منظورم بخش تولیدات ما بود») —
+  // فقط بخش «تولیدات ما» (OWN) خالی است؛ میز محصولات (کالاها + نرم‌افزار) فعال می‌ماند.
+  // (کلید قدیمی PRODUCTS_EMPTY_MODE از دیپلوی قبل هم تا مهاجرت بوت، فقط OWN را می‌بندد — نه کل میز)
+  const ownEmpty = s.OWN_EMPTY_MODE === '1' || s.PRODUCTS_EMPTY_MODE === '1';
 
   // پیام ۲۱: کلید موقت — تا تأیید قیمت‌ها هیچ موجودی و قیمتی به نمایش عمومی نمی‌رود
   // پیام ۴۲: تا مهاجرت انباری (+۲۵٪ و پاک‌سازی فروشگاه‌محور) کامل نشده، میز کالا بسته می‌ماند
@@ -76,7 +64,7 @@ export async function GET() {
       );
 
       const rows = await db.product.findMany({
-        where: { active: true, priceStatus: { not: 'FROZEN' } },
+        where: { active: true, priceStatus: { not: 'FROZEN' }, ...(ownEmpty ? { section: { not: 'OWN' } } : {}) },
         orderBy: [{ section: 'asc' }, { sortOrder: 'asc' }],
         select: {
           id: true, key: true, nameFa: true, nameEn: true, descFa: true, descEn: true,
@@ -156,12 +144,13 @@ export async function GET() {
 
       const goods = products.filter((p) => p.section === 'GOODS');
       const software = products.filter((p) => p.section === 'SOFTWARE');
-      const own = products.filter((p) => p.section === 'OWN'); // پیام ۲۳: تولیدات خودمان
+      const own = products.filter((p) => p.section === 'OWN'); // پیام ۲۳: تولیدات خودمان — با OWN_EMPTY_MODE خالی می‌ماند
       return {
         products,
         goods,
         software,
         own,
+        ownEmpty, // پیام ۴۴ بند ۷ — بخش تولیدات ما موقتاً خالی است (اطلاعیهٔ UI)
         checkout: {
           minInvoice,
           freshFromIso: s.PRICE_FRESH_FROM,

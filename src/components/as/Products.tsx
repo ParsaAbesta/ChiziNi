@@ -445,6 +445,7 @@ export default function Products({ own: ownView = false }: { own?: boolean } = {
   const [selected, setSelected] = useState<ProductLite | null>(null);
   const [minInvoice, setMinInvoice] = useState(5_000_000);
   const [disabledNote, setDisabledNote] = useState<string | null>(null); // پیام ۲۱: پردهٔ موقت تا تأیید قیمت‌ها
+  const [ownEmpty, setOwnEmpty] = useState(false); // پیام ۴۴ بند ۷: بخش تولیدات ما موقتاً خالی است (دستور مالک)
   const fa = lang === 'fa';
 
   useEffect(() => {
@@ -453,6 +454,7 @@ export default function Products({ own: ownView = false }: { own?: boolean } = {
       .then((d) => {
         if (d?.enabled === false) setDisabledNote(d.notice ?? (fa ? 'میز کالا موقتاً تا تأیید قیمت‌ها غیرفعال است.' : 'Goods desk is temporarily disabled.'));
         setProducts(d.products ?? []);
+        setOwnEmpty(!!d?.ownEmpty); // پیام ۴۴ بند ۷ (اصلاح): فقط تولیدات ما خالی است
         if (d.checkout?.minInvoice) setMinInvoice(d.checkout.minInvoice);
       })
       .catch(() => setProducts([]));
@@ -520,6 +522,14 @@ export default function Products({ own: ownView = false }: { own?: boolean } = {
           </TabsContent>
 
           <TabsContent value="own" className="mt-4">
+            {/* پیام ۴۴ بند ۷ (اصلاح مالک): اطلاعیهٔ خالی بودن موقت بخش تولیدات ما */}
+            {ownEmpty && (
+              <p className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+                {fa
+                  ? 'بخش «تولیدات ما» موقتاً خالی است — تا اعلام فهرست جدید از سوی مدیریت.'
+                  : 'Our productions are temporarily empty — the new list is coming from management.'}
+              </p>
+            )}
             {own.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-primary/40 bg-primary/[0.04] p-10 text-center">
                 <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
