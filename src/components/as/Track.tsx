@@ -10,6 +10,7 @@ import { useAs } from './store';
 import { t } from './i18n';
 import { money, moneyLabel, faDigits } from './util';
 import GatewayDialog from './Gateway';
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -141,7 +142,10 @@ export default function Track() {
     <div className="mx-auto max-w-2xl px-3 pb-16 pt-4 sm:px-4">
       <Card>
         <CardContent className="p-4 space-y-3">
-          <p className="text-lg font-extrabold">{t('trackTitle', lang)}</p>
+          <div className="flex items-center gap-2">
+            <p className="flex-1 text-lg font-extrabold">{t('trackTitle', lang)}</p>
+            <SectionHelp view="track" />
+          </div>
           <p className="text-xs text-muted-foreground">{t('trackSub', lang)}</p>
           <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
             <div className="space-y-1">

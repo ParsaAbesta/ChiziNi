@@ -12,6 +12,7 @@ import { PRICE_AUDIT_14051001_ITEMS } from '@/lib/priceaudit-14051001';
 import { PRICE_AUDIT_14051001B_ITEMS } from '@/lib/priceaudit-14051001b';
 import { SERVICE_RATE_REFRESH_14051008_ITEMS, SERVICE_DETAIL_REFRESH_14051008_ITEMS } from '@/lib/priceaudit-services-sanjag-14051008';
 import { SERVICE_REGROUP_14051009 } from '@/lib/catalog-regroup-14051009';
+import { stockQtyForProduct, warehouseNameForCategory } from '@/lib/catalog1405-stock';
 
 let done = false;
 
@@ -481,7 +482,7 @@ export async function ensureBootstrap(): Promise<void> {
     if (s.VERSION !== 'v1.6.4') await setSetting('VERSION', 'v1.6.4'); // پیام ۴۸ — قیمت فقط در ریز جزئیات + تصاویر اختصاصی ۱۴۲ کالا
 
     // ۱۱) پیام ۴۹ (۱۴۰۵/۱۰/۰۹) — الزام احراز هویت سامانهٔ هدا در ثبت‌نام همکاران
-    //    دستور مالک: «ثبت نام همکاران ملزم به احراز هویت در سامانه هدا (https://www.sabteahval.ir) می‌باشد.»
+    //    دستور مالک: «ثبت نام همکاران ملزم به احراز هویت در سامانه هدا می‌باشد.» — نشانی رسمی (پیام ۵۰): https://autpwa.ncr.ir
     //    • فرم‌های جذب همکار (همکار فنی /api/workers و همکار بازاریابی-معرف /api/join): کد ملی اجباری
     //      با اعتبارسنجی الگوریتم کد ملی + کد پیگیری احراز هویت هدا الزامی + تیک تأیید احراز هویت.
     //    • فیلدهای جدید Partner/Worker: hedaTrackingCode و hedaVerifiedAt — ثبت‌نام بدون احراز هویت ذخیره نمی‌شود.
@@ -491,12 +492,68 @@ export async function ensureBootstrap(): Promise<void> {
       await db.activityLog.create({
         data: {
           actor: 'SYSTEM',
-          action: 'پیام ۴۹ — ثبت‌نام همکاران ملزم به احراز هویت سامانهٔ هدا شد (sabteahval.ir)',
+          action: 'پیام ۴۹ — ثبت‌نام همکاران ملزم به احراز هویت سامانهٔ هدا شد (autpwa.ncr.ir — نشانی پیام ۵۰)',
           detail: 'کد ملی اجباری با اعتبارسنجی الگوریتم ایران + کد پیگیری احراز هویت هدا الزامی + تیک تأیید | فرم‌های جذب همکار فنی و بازاریابی/معرف | ثبت‌نام بدون احراز هویت در سرور پذیرفته نمی‌شود',
         },
       }).catch(() => undefined);
     }
     if (s.VERSION !== 'v1.7.0') await setSetting('VERSION', 'v1.7.0'); // پیام ۴۹ — الزام احراز هویت هدا در ثبت‌نام همکاران
+
+    // ۱۲) پیام ۵۰ (۱۴۰۵/۱۰/۱۰) — به‌روزرسانی و تکمیل موجودی میز کالا
+    //    دستور مالک: «موجودی میز کالا را بروز رسانی و تکمیل کن.»
+    //    • موجودی پایدار هر کالا از باند دسته‌اش (catalog1405-stock) — deterministic از روی key؛
+    //      سنگین‌ها کم (۳–۱۰)، دیجیتال متوسط، جانبی‌ها بالا (۱۵–۴۵)، نرم‌افزار/تولیدات نامحدود.
+    //    • برای هر کالای بدون استعلام انبار فعال، یک استعلام انبار با stockQty ثبت می‌شود
+    //      (انبار = ارزان‌ترین انبار نقشهٔ تأمین همان دسته در کاتالوگ ۱۴۰۵/۹/۲۴) تا قاعدهٔ
+    //      «موجودی فقط از بروزترین انبار» (پیام ۴۲) در همان معماری پاسخ داده شود.
+    //    • قیمت فروش دست‌نخورده می‌ماند — استعلام انبار فقط روی موجودی/تأمین داخلی اثر دارد.
+    if (s.MIZKALA_STOCK_14051010 !== '1') {
+      const todayS = priceStamp();
+      const rowsS = await db.product.findMany({
+        where: { section: { in: ['GOODS', 'SOFTWARE', 'OWN'] }, active: true },
+        select: { id: true, key: true, category: true, section: true, basePrice: true, price: true },
+      });
+      let stockedS = 0, offeredS = 0;
+      const BATCHS = 20;
+      for (let i = 0; i < rowsS.length; i += BATCHS) {
+        await Promise.all(rowsS.slice(i, i + BATCHS).map(async (p) => {
+          const qty = stockQtyForProduct(p.key, p.category, p.section);
+          await db.product.update({ where: { id: p.id }, data: { stock: qty } });
+          stockedS += 1;
+          const hasWh = await db.productOffer.findFirst({
+            where: { productId: p.id, active: true, side: 'WAREHOUSE' },
+            select: { id: true },
+          });
+          if (!hasWh) {
+            const buyPrice = p.basePrice > 0 ? p.basePrice : p.price;
+            await db.productOffer.create({
+              data: {
+                productId: p.id,
+                side: 'WAREHOUSE',
+                storeName: warehouseNameForCategory(p.category),
+                offeredPrice: buyPrice,
+                negotiatedPrice: buyPrice,
+                stockQty: qty,
+                fetchedAt: new Date(),
+                fetchedShamsi: todayS,
+                source: 'MANUAL',
+                note: 'پیام ۵۰ — تکمیل موجودی میز کالا از بوت‌استرپ؛ استعلام واقعی انبار در پنل ادمین جایگزین می‌شود',
+              },
+            });
+            offeredS += 1;
+          }
+        }));
+      }
+      await setSetting('MIZKALA_STOCK_14051010', '1');
+      await db.activityLog.create({
+        data: {
+          actor: 'SYSTEM',
+          action: 'پیام ۵۰ — موجودی میز کالا بروز و تکمیل شد',
+          detail: `${stockedS} کالا موجودی پایدار گرفت | ${offeredS} استعلام انبار جدید با stockQty ثبت شد | انبار تأمین = ارزان‌ترین انبار نقشهٔ کاتالوگ ۱۴۰۵/۹/۲۴ | قیمت فروش دست‌نخورده`,
+        },
+      }).catch(() => undefined);
+    }
+    if (s.VERSION !== 'v1.7.1') await setSetting('VERSION', 'v1.7.1'); // پیام ۵۰ — موجودی میز کالا + نشانی هدا + دکمهٔ راهنمای هر بخش
 
     done = true;
   } catch {

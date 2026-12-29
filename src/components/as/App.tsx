@@ -260,6 +260,8 @@ function Header() {
           </Sheet>
         </div>
       </div>
+      {/* نوار سه‌رنگ برند — خط شناسایی زیر هدر (پیام ۵۰) */}
+      <div className="h-0.5 brand-tricolor-bar" />
     </header>
   );
 }

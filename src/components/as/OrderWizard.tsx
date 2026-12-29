@@ -16,6 +16,7 @@ import { ArtTile, ArtWatermark, subjectForService } from './artwork'; // پیا�
 import GatewayDialog from './Gateway';
 import { PriceDisclaimerBanner } from './PriceInquiry'; // دستور مالک: توضیحات نوسان بازار در همهٔ بخش‌ها
 import Sofareshgir from './Sofareshgir'; // ادغام سفارش‌گیر (SG v0.2): همهٔ آپشن‌ها داخل بخش ثبت سفارش
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -312,6 +313,7 @@ export default function OrderWizard() {
           <ShoppingCart className="h-5 w-5" />
         </span>
         <h1 className="text-lg font-extrabold">{t('navOrder', lang)}</h1>
+        <div className="ms-auto"><SectionHelp view="order" /></div>
       </div>
 
       {/* ادغام سفارش‌گیر (SG v0.2): سوییچ کاتالوگ — آپشن‌های کامل سفارش‌گیر یا خدمات پایه */}

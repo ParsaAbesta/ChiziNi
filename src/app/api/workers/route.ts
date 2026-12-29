@@ -15,7 +15,7 @@ const schema = z.object({
   city: z.string().trim().min(2).max(60),
   field: z.string().trim().min(2).max(120),
   resume: z.string().trim().max(4000).optional().nullable(),
-  // پیام ۴۹: احراز هویت سامانهٔ هدا (sabteahval.ir) الزامی است
+  // پیام ۴۹: احراز هویت سامانهٔ هدا (autpwa.ncr.ir — پیام ۵۰) الزامی است
   hedaTrackingCode: z.string({ required_error: HEDA_TRACKING_MSG }).trim().min(4, HEDA_TRACKING_MSG).max(60),
   hedaConfirmed: z.boolean({ required_error: HEDA_CONFIRM_MSG }).refine((v) => v, HEDA_CONFIRM_MSG),
 });

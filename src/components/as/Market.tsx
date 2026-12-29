@@ -10,6 +10,7 @@ import { t } from './i18n';
 import { faDigits, money } from './util';
 import { useAs } from './store';
 import { PriceDisclaimerBanner } from './PriceInquiry'; // دستور مالک: توضیحات نوسان بازار در همهٔ بخش‌ها
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 
 interface Quote {
   slug: string;
@@ -68,13 +69,14 @@ export default function Market() {
     <div className="mx-auto w-full max-w-3xl px-3 pb-16 pt-4 sm:px-4">
       {/* سرصفحه */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-green via-brand-purple to-brand-orange text-white shadow-sm">
           <TrendingUp className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
           <h1 className="text-lg font-extrabold leading-6">{t('marketTitle', lang)}</h1>
           <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{t('marketSub', lang)}</p>
         </div>
+        <SectionHelp view="market" />
         <Button size="sm" variant="outline" className="gap-1.5" onClick={load} disabled={busy}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           <span className="hidden sm:inline">{fa ? 'بروزرسانی' : 'Refresh'}</span>
@@ -100,9 +102,9 @@ export default function Market() {
             {t('marketUpdated', lang)}: <span className="ltr-num" dir="ltr">{timeFa}</span>
           </div>
 
-          {/* ارز */}
-          <div className="mt-3 rounded-2xl border border-primary/25 p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-extrabold text-primary">
+          {/* ارز — کادر سبز برند (هویت اصلی) */}
+          <div className="mt-3 rounded-2xl border border-brand-green/30 p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-sm font-extrabold text-brand-green">
               <Banknote className="h-4 w-4" />
               {t('marketCurrency', lang)}
             </p>
@@ -111,9 +113,9 @@ export default function Market() {
             </div>
           </div>
 
-          {/* طلا و سکه */}
-          <div className="mt-3 rounded-2xl border border-primary/25 p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-extrabold text-primary">
+          {/* طلا و سکه — کادر نارنجی برند (انرژی/قیمت) */}
+          <div className="mt-3 rounded-2xl border border-brand-orange/30 p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-sm font-extrabold text-brand-orange">
               <Coins className="h-4 w-4" />
               {t('marketGold', lang)}
             </p>

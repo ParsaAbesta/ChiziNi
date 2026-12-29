@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { Store, Loader2, SearchCheck, ExternalLink, ShieldCheck, BadgeCheck, Landmark, Phone, MapPin, ReceiptText, CheckCircle2 } from 'lucide-react';
 import { useAs } from './store';
 import { t } from './i18n';
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -138,8 +139,10 @@ export default function PartnerStores() {
 
   return (
     <div className="mx-auto max-w-4xl px-3 pb-10 sm:px-4">
-      <section className="relative mt-4 overflow-hidden rounded-3xl bg-gradient-to-br from-violet-700 via-purple-800 to-fuchsia-900 px-5 py-10 sm:px-10 text-primary-foreground shadow-lg">
+      <section className="relative mt-4 overflow-hidden rounded-3xl brand-tricolor-bg px-5 py-10 sm:px-10 text-primary-foreground shadow-lg">
+        <div className="absolute inset-x-0 top-0 h-1.5 brand-tricolor-bar" />
         <div className="cn-float absolute -top-14 -end-14 h-52 w-52 rounded-full bg-white/10 blur-2xl" />
+        <SectionHelp view="stores" floating />
         <div className="relative max-w-2xl">
           <h1 className="text-2xl font-extrabold leading-snug sm:text-4xl">{t('storesTitle', lang)}</h1>
           <p className="mt-3 text-sm leading-7 opacity-90 sm:text-base">{t('storesSub', lang)}</p>

@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 
 const RANGES = [
   { v: 'UNDER_50M', key: 'amountOpt1' },
@@ -68,13 +69,14 @@ export default function Invest() {
         <Card className="mt-2">
           <CardContent className="p-4 sm:p-6 space-y-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-purple/15 text-brand-purple">
                 <TrendingUp className="h-6 w-6" />
               </span>
               <div>
                 <h1 className="text-lg sm:text-xl font-extrabold">{t('invTitle', lang)}</h1>
                 <p className="mt-0.5 text-xs text-muted-foreground leading-5">{t('invSub', lang)}</p>
               </div>
+              <div className="ms-auto"><SectionHelp view="invest" /></div>
             </div>
 
             {done ? (

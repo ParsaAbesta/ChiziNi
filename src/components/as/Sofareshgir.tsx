@@ -14,6 +14,7 @@ import { useAs } from './store';
 import { SgArtTile } from './artwork-sg';
 import { SgInvoiceView, type SgOrderView } from './SgInvoice';
 import { PriceDisclaimerBanner } from './PriceInquiry'; // دستور مالک: توضیحات نوسان بازار در همهٔ بخش‌ها
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import { SG_KIND_FA, SG_GROUPS_FA, SG_GROUPS_EN, SG_SMS_ANNOUNCE_NUMBER, SG_BANK_ACCOUNTS } from '@/lib/sg';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -304,6 +305,7 @@ export default function Sofareshgir({ embedded = false, standalone = false }: { 
               {L('ثبت سفارش خدمات، ریزخدمات، کالا و هماهنگی‌ها — فاکتور مشتری روی سرور چیزینی + ایمیل + پنل‌های مدیر/ادمین', 'Register services, sub-services, goods and coordination orders — invoice on the ChiziNi server + email + manager/admin panels')}
             </p>
           </div>
+          <div className="ms-auto self-start"><SectionHelp view="sg" /></div>
         </div>
         {cart.length > 0 && step > 1 ? (
           <Badge variant="secondary" className="gap-1 text-sm">

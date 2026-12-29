@@ -21,10 +21,11 @@ import { Loader2, HandHeart, BadgeCheck, Send, Users, QrCode, Copy, Sparkles, Wa
 import { useAs } from './store';
 import { t } from './i18n';
 import { nationalIdValid, HEDA_URL } from '@/lib/nationalId';
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 
 const REF_KEY = 'chizini-ref';
 
-// ─── پیام ۴۹: الزام احراز هویت سامانهٔ هدا (sabteahval.ir) ──────────────────
+// ─── پیام ۴۹: الزام احراز هویت سامانهٔ هدا (autpwa.ncr.ir — پیام ۵۰) ─────────
 // دستور مالک: «ثبت نام همکاران ملزم به احراز هویت در سامانه هدا می‌باشد.» —
 // هر دو فرم (همکار فنی و همکار بازاریابی/معرف) همین بلوک را می‌بینند؛
 // بدون کد پیگیری هدا و تیک تأیید، ثبت‌نام در سرور هم پذیرفته نمی‌شود.
@@ -44,12 +45,12 @@ function HedaVerifyBlock({ isFa, tracking, setTracking, confirmed, setConfirmed,
       </p>
       <p className="text-[11px] leading-5 text-muted-foreground">
         {isFa
-          ? 'ثبت‌نام همکاران ملزم به احراز هویت در سامانهٔ هدا است. ابتدا در سامانهٔ هدا (سازمان ثبت احوال — sabteahval.ir) احراز هویت را کامل کنید، سپس کد پیگیری آن را در همین فرم ثبت کنید. بدون احراز هویت، ثبت‌نام ذخیره نمی‌شود.'
-          : 'Partner signup requires identity verification in the Heda system. Complete verification at sabteahval.ir first, then enter its tracking code here. Without it, signup will not be saved.'}
+          ? 'ثبت‌نام همکاران ملزم به احراز هویت در سامانهٔ هدا است. ابتدا در سامانهٔ هدا (احراز هویت الکترونیک وزارت کشور — autpwa.ncr.ir) احراز هویت را کامل کنید، سپس کد پیگیری آن را در همین فرم ثبت کنید. بدون احراز هویت، ثبت‌نام ذخیره نمی‌شود.'
+          : 'Partner signup requires identity verification in the Heda system. Complete verification at autpwa.ncr.ir first, then enter its tracking code here. Without it, signup will not be saved.'}
       </p>
       <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(HEDA_URL, '_blank', 'noopener')}>
         <ExternalLink className="h-3.5 w-3.5" />
-        {isFa ? 'ورود به سامانهٔ هدا (sabteahval.ir)' : 'Open Heda system (sabteahval.ir)'}
+        {isFa ? 'ورود به سامانهٔ هدا (autpwa.ncr.ir)' : 'Open Heda system (autpwa.ncr.ir)'}
       </Button>
       <div className="space-y-1.5">
         <Label>{isFa ? 'کد پیگیری احراز هویت هدا *' : 'Heda verification tracking code *'}</Label>
@@ -131,14 +132,15 @@ export default function Join() {
           </CardContent>
         </Card>
 
-        {/* انتخاب مسیر */}
-        <div className="mt-4 flex gap-2">
+        {/* انتخاب مسیر + دکمهٔ راهنمای بخش (پیام ۵۰) */}
+        <div className="mt-4 flex items-center gap-2">
           <Button variant={mode === 'partner' ? 'default' : 'outline'} className="flex-1 gap-2" onClick={() => setMode('partner')}>
             <Users className="h-4 w-4" /> {isFa ? 'همکار بازاریابی / معرف (ثبت‌نام فوری)' : 'Referrer — instant signup'}
           </Button>
           <Button variant={mode === 'tech' ? 'default' : 'outline'} className="flex-1 gap-2" onClick={() => setMode('tech')}>
             <HandHeart className="h-4 w-4" /> {isFa ? 'همکار فنی (تعمیرکار)' : 'Technical partner'}
           </Button>
+          <SectionHelp view="join" />
         </div>
 
         {mode === 'tech' ? <TechJoin isFa={isFa} lang={lang} /> : <PartnerJoin isFa={isFa} />}

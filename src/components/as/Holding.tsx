@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { money } from './util';
 import { MIZKALA_PUBLIC_ENABLE } from '@/lib/constants';
 import GetAppButton from './GetApp';
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 
 const PILLARS = [
   // سه‌رنگ مهندسی‌شدهٔ برند: خدمات = سبز (هویت اصلی) | کالا = بنفش (لایهٔ ویژه) | سرمایه‌گذاری = نارنجی (انرژی/رشد) | صندوق حمایت = پیوند بنفش→نارنجی
@@ -146,6 +147,7 @@ export default function Holding() {
       {/* Hero — پوستهٔ سه‌رنگ رسمی چیزی‌نی (سبز → بنفش → نارنجی) + شعار برند + تصویر برند */}
       <section className="relative mt-4 overflow-hidden rounded-3xl brand-tricolor-bg px-5 py-10 sm:px-10 sm:py-14 text-primary-foreground shadow-lg">
         <div className="absolute inset-x-0 top-0 h-1.5 brand-tricolor-bar" />
+        <SectionHelp view="home" floating />
         <div className="absolute -top-16 -start-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
         <div className="absolute -bottom-20 -end-10 h-64 w-64 rounded-full bg-[#7C3AED]/30 blur-2xl" />
         <div className="absolute top-10 -end-16 h-40 w-40 rounded-full bg-[#F97316]/25 blur-2xl" />

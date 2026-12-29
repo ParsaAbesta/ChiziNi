@@ -13,6 +13,7 @@ import {
   QrCode, Copy, Send, Bell, CheckCircle2, Lock, Eye, EyeOff,
 } from 'lucide-react';
 import { money } from './util';
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 
 const moneyL = (v: number, fa: boolean) => money(v, fa ? 'fa' : 'en');
 import { useAs } from './store';
@@ -97,12 +98,13 @@ function HamkarInner({ lang }: { lang: 'fa' | 'en' }) {
   return (
     <div className="mx-auto max-w-5xl px-3 pb-16 pt-4 sm:px-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Users className="h-5 w-5" /></span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-purple to-[#9333EA] text-white shadow-sm"><Users className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
           <h1 className="text-lg font-extrabold leading-5">{fa ? 'پنل همکار چیزی‌نی' : 'ChiziNi Partner Panel'}</h1>
           <p className="text-[11px] text-muted-foreground">{me.partner.fullName} — {KIND_LABEL[me.partner.kind]} · <span dir="ltr">{me.partner.code}</span></p>
         </div>
         <Badge variant="secondary">{fa ? 'v1.0.1' : 'v1.0.1'}</Badge>
+        <SectionHelp view="hamkar" />
         <Button size="sm" variant="outline" onClick={async () => { await fetch('/api/partner/login', { method: 'DELETE' }); setMe(null); }}>
           <LogOut className="h-4 w-4" /> {fa ? 'خروج' : 'Logout'}
         </Button>
@@ -141,11 +143,12 @@ function LoginScreen({ fa, onLogin }: { fa: boolean; onLogin: () => void }) {
       <Card className="cn-glass">
         <CardContent className="space-y-4 p-6">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 text-primary"><Users className="h-6 w-6" /></span>
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-purple/15 text-brand-purple"><Users className="h-6 w-6" /></span>
             <div>
               <h1 className="text-lg font-extrabold">{fa ? 'ورود به پنل همکار/معرف' : 'Partner / Referrer login'}</h1>
               <p className="text-xs text-muted-foreground">{fa ? 'شماره موبایل یا کد معرف + رمز عبور' : 'Mobile or referral code + password'}</p>
             </div>
+            <div className="ms-auto"><SectionHelp view="hamkar" /></div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="hp-mobile">{fa ? 'موبایل یا کد معرف' : 'Mobile / referral code'}</Label>

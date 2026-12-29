@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Loader2, Send, Mail, MapPin } from 'lucide-react';
 import { useAs } from './store';
 import { t } from './i18n';
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 
 export default function Contact() {
   const { lang } = useAs();
@@ -43,9 +44,12 @@ export default function Contact() {
 
   return (
     <div className="mx-auto max-w-3xl px-3 sm:px-4 pb-16">
-      <div className="mt-8">
-        <h1 className="text-xl sm:text-2xl font-extrabold">{t('contactTitle', lang)}</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">{t('contactSub', lang)}</p>
+      <div className="mt-8 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold">{t('contactTitle', lang)}</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">{t('contactSub', lang)}</p>
+        </div>
+        <SectionHelp view="contact" />
       </div>
 
       <div className="mt-6 grid gap-4 md:grid-cols-[1fr_300px]">

@@ -14,6 +14,7 @@ import { ArtTile, ArtWatermark, subjectForService } from './artwork'; // پیا�
 import { normalizeFa, scoreDoc, rankDocs, preNormDoc, prepareQuery, SEARCH_MIN_SCORE } from '@/lib/searchEngine'; // پیام ۳۳/۳۵: موتور مشترک جستجو
 import { MIZKALA_PUBLIC_ENABLE } from '@/lib/constants'; // پیام ۳۱/۳۳: چیپ «کالاهای مرتبط» فقط وقتی میز کالا روشن است
 import { GetAppSection } from './GetApp';
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import { InquiryNoteButton, PriceDisclaimerBanner } from './PriceInquiry'; // پیام ۴۳: استعلام قیمت روز کنار هر خدمت + بنر توضیحات قیمت در همهٔ دسته‌ها
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -742,10 +743,13 @@ export default function Catalog() {
 
   return (
     <div className="mx-auto max-w-6xl px-3 sm:px-4 pb-10">
-      {/* Hero */}
-      <section className="relative mt-4 overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary/85 to-emerald-800 px-5 py-10 sm:px-10 sm:py-14 text-primary-foreground shadow-lg">
+      {/* Hero — پوستهٔ سه‌رنگ رسمی (سبز ← بنفش ← نارنجی) + دکمهٔ راهنمای بخش */}
+      <section className="relative mt-4 overflow-hidden rounded-3xl brand-tricolor-bg px-5 py-10 sm:px-10 sm:py-14 text-primary-foreground shadow-lg">
+        <div className="absolute inset-x-0 top-0 h-1.5 brand-tricolor-bar" />
         <div className="cn-float absolute -top-16 -start-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
-        <div className="cn-float absolute -bottom-20 -end-10 h-64 w-64 rounded-full bg-amber-400/20 blur-2xl" style={{ animationDelay: '-3.2s' }} />
+        <div className="cn-float absolute -bottom-20 -end-10 h-64 w-64 rounded-full bg-[#7C3AED]/30 blur-2xl" style={{ animationDelay: '-3.2s' }} />
+        <div className="absolute top-10 -end-16 h-40 w-40 rounded-full bg-[#F97316]/25 blur-2xl" />
+        <SectionHelp view="services" floating />
         <div className="relative max-w-2xl">
           <h1 className="text-2xl sm:text-4xl font-extrabold leading-snug">{t('heroTitle', lang)}</h1>
           <p className="mt-3 text-sm sm:text-base leading-7 opacity-90">{t('heroSub', lang)}</p>
@@ -767,7 +771,9 @@ export default function Catalog() {
           <motion.div key={tr.titleKey} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
             <Card className="cn-glass relative h-full">
               <CardContent className="p-4">
-                <tr.icon className="h-6 w-6 text-primary" />
+                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${['bg-brand-green/10 text-brand-green', 'bg-brand-purple/10 text-brand-purple', 'bg-brand-orange/10 text-brand-orange'][i % 3]}`}>
+                  <tr.icon className="h-5 w-5" />
+                </span>
                 <p className="mt-2 font-bold text-sm">{t(tr.titleKey, lang)}</p>
                 <p className="mt-1 text-xs text-muted-foreground leading-5">{t(tr.descKey, lang)}</p>
               </CardContent>

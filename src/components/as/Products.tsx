@@ -8,6 +8,7 @@ import { money, moneyLabel, ProductIconView, faDigits } from './util';
 import { ArtTile, ArtWatermark, subjectForProduct } from './artwork'; // پیام ۲۷ (v11): آیکون طراحی‌شده + واترمارک هر کالا
 import GoodsImage from './GoodsImage'; // پیام ۳۰: تصاویر واقعی کالاها (/goods-img)
 import { InquiryNoteButton, PriceDisclaimerBanner } from './PriceInquiry'; // پیام ۴۳: استعلام قیمت روز کنار هر کالا + بنر توضیحات قیمت
+import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -401,7 +402,8 @@ function ProductCard({ p, lang, onOrder }: { p: ProductLite; lang: 'fa' | 'en'; 
               )}
               {isGoods && p.brand && <Badge variant="outline" className="text-[10px]">{p.brand}</Badge>}
               {isGoods && p.stock > 0 ? (
-                <Badge variant="outline" className="text-[10px] gap-1">
+                // پیام ۵۰: نشان موجودی رنگی — سبز = موجودی خوب (۱۰+)، نارنجی = کم (۱ تا ۹)
+                <Badge variant="outline" className={`text-[10px] gap-1 ${p.stock >= 10 ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'}`}>
                   <Cpu className="h-3 w-3" />
                   {fa ? `موجودی: ${faDigits(p.stock)}` : `Stock: ${p.stock}`}
                 </Badge>
@@ -472,8 +474,12 @@ export default function Products({ own: ownView = false }: { own?: boolean } = {
 
   return (
     <div className="mx-auto max-w-6xl px-3 sm:px-4 pb-10">
-      <section className="relative mt-4 overflow-hidden rounded-3xl bg-gradient-to-br from-teal-700 via-teal-800 to-emerald-900 px-5 py-10 sm:px-10 text-primary-foreground shadow-lg">
+      {/* Hero — پوستهٔ سه‌رنگ رسمی (سبز ← بنفش ← نارنجی) + دکمهٔ راهنمای بخش */}
+      <section className="relative mt-4 overflow-hidden rounded-3xl brand-tricolor-bg px-5 py-10 sm:px-10 text-primary-foreground shadow-lg">
+        <div className="absolute inset-x-0 top-0 h-1.5 brand-tricolor-bar" />
         <div className="cn-float absolute -top-14 -end-14 h-52 w-52 rounded-full bg-white/10 blur-2xl" />
+        <div className="absolute -bottom-16 -start-10 h-44 w-44 rounded-full bg-[#7C3AED]/30 blur-2xl" />
+        <SectionHelp view={ownView ? 'own' : 'products'} floating />
         <div className="relative max-w-2xl">
           <h1 className="text-2xl sm:text-4xl font-extrabold leading-snug">{t('productsTitle', lang)}</h1>
           <p className="mt-3 text-sm sm:text-base leading-7 opacity-90">{t('productsSub', lang)}</p>

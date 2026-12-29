@@ -16,7 +16,7 @@ const schema = z.object({
   mobile: z.string().trim().regex(/^09\d{9}$/, 'تلفن همراه باید ۱۱ رقم و با ۰۹ شروع شود'),
   // پیام ۴۹: کد ملی همکار اجباری + اعتبارسنجی الگوریتم کد ملی ایران
   nationalId: z.string({ required_error: 'کد ملی الزامی است — ثبت‌نام همکاران ملزم به احراز هویت سامانهٔ هدا است' }).trim().regex(/^\d{10}$/, 'کد ملی باید دقیقاً ۱۰ رقم باشد').refine(nationalIdValid, NATIONAL_ID_MSG),
-  // پیام ۴۹: احراز هویت سامانهٔ هدا (sabteahval.ir) الزامی است
+  // پیام ۴۹: احراز هویت سامانهٔ هدا (autpwa.ncr.ir — پیام ۵۰) الزامی است
   hedaTrackingCode: z.string({ required_error: HEDA_TRACKING_MSG }).trim().min(4, HEDA_TRACKING_MSG).max(60),
   hedaConfirmed: z.boolean({ required_error: HEDA_CONFIRM_MSG }).refine((v) => v, HEDA_CONFIRM_MSG),
   password: z.string().min(6).max(60),
