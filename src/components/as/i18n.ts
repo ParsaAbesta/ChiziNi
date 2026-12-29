@@ -496,7 +496,7 @@ export const DICT = {
   inquiryGoodsToday: { fa: 'قیمت روز این کالا', en: 'Today’s price for this item' },
   inquiryServiceToday: { fa: 'برآورد اجرای امروز', en: 'Estimated today’s rate' },
   inquiryStamp: { fa: 'زمان استعلام', en: 'Inquiry time' },
-  inquiryRef: { fa: 'مرجع تازهٔ بازار', en: 'Latest market reference' },
+  inquiryRef: { fa: 'قیمت استعلامی بازار', en: 'Market-inquired price' },
   inquiryFinalNote: { fa: 'فاکتور نهایی در صفحهٔ پرداخت با همین قیمت روز صادر می‌شود.', en: 'The final invoice is issued at this today-price at checkout.' },
   inquiryServiceNote: { fa: 'نرخ پایه با ضرایب امروز (روز هفته/ساعت) محاسبه شد؛ افزودنی میز خدمات در پیش‌فاکتور لحاظ می‌شود.', en: 'Base rate × today’s factors (weekday/hour); the services markup applies in the pre-invoice.' },
   inquiryExpertPriced: { fa: 'این مورد قیمت‌گذاری کارشناسی دارد — پس از ثبت سفارش، کارشناس قیمت روز را اعلام می‌کند.', en: 'This item is expert-priced — the expert announces today’s price after ordering.' },

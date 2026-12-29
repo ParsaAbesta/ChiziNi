@@ -10,6 +10,7 @@ import { CATALOG_FILL_KEYS } from '@/lib/catalog1405-fill';
 import { PRODUCTS_1405, CATALOG_BASE_SOURCE } from '@/lib/catalog1405-goods';
 import { PRICE_AUDIT_14051001_ITEMS } from '@/lib/priceaudit-14051001';
 import { PRICE_AUDIT_14051001B_ITEMS } from '@/lib/priceaudit-14051001b';
+import { SERVICE_RATE_REFRESH_14051008_ITEMS, SERVICE_DETAIL_REFRESH_14051008_ITEMS } from '@/lib/priceaudit-services-sanjag-14051008';
 
 let done = false;
 
@@ -393,8 +394,51 @@ export async function ensureBootstrap(): Promise<void> {
       }
     }
 
+    // ۹ب) پیام ۴۶ (۱۴۰۵/۱۰/۰۸) — بروزرسانی نرخ خدمات از روی جداول «قیمت میانهٔ بازار» سنجاق
+    //    دستور مالک: «قیمت خدمات را از روی قیمت خدمات در سنجاق بروز کن.» —
+    //    خزانهٔ کامل ۹۲۸ صفحهٔ قیمت سنجاق (۵۶۴ جدول فعال) در ۸ دی ۱۴۰۵ بازخزش شد؛
+    //    نرخ پایه = سقف بازهٔ ردیف مرجع (قاعدهٔ پیام ۳۳)، گرد به ۱۰٬۰۰۰ تومان؛ ریزجزئیات گرد به ۵٬۰۰۰.
+    //    ۷ نرخ override دستی مالک و خدمات «برآورد کارشناسی» (isMisc) و اقلام بدون جدول زنده دست‌نخورده‌اند.
+    //    فهرست کامل اقلام با صفحه/ردیف مرجع در priceaudit-services-sanjag-14051008.ts مستند است.
+    if (s.SANJAG_RATES_REFRESH_14051008 !== '1') {
+      let svcUpd = 0, svcMissing = 0, detUpd = 0, detNoSvc = 0, detNoRow = 0;
+      const svcItems = SERVICE_RATE_REFRESH_14051008_ITEMS;
+      const BATCH46 = 10;
+      for (let i = 0; i < svcItems.length; i += BATCH46) {
+        await Promise.all(svcItems.slice(i, i + BATCH46).map(async (it) => {
+          const r = await db.service.updateMany({ where: { key: it.key, baseRate: it.prev }, data: { baseRate: it.baseRate } });
+          if (r.count > 0) svcUpd += r.count;
+          else {
+            // رکورد هست ولی نرخ بین‌الای changed است (یا اصلاً نیست) — نرخ جدید ملاک است
+            const r2 = await db.service.updateMany({ where: { key: it.key }, data: { baseRate: it.baseRate } });
+            if (r2.count > 0) svcUpd += r2.count; else svcMissing += 1;
+          }
+        }));
+      }
+      const detItems = SERVICE_DETAIL_REFRESH_14051008_ITEMS;
+      const detKeys = Array.from(new Set(detItems.map((d) => d.serviceKey)));
+      const svcRows46 = detKeys.length ? await db.service.findMany({ where: { key: { in: detKeys } }, select: { id: true, key: true } }) : [];
+      const idByKey46 = new Map(svcRows46.map((r) => [r.key, r.id]));
+      for (let i = 0; i < detItems.length; i += BATCH46) {
+        await Promise.all(detItems.slice(i, i + BATCH46).map(async (d) => {
+          const sid = idByKey46.get(d.serviceKey);
+          if (!sid) { detNoSvc += 1; return; }
+          const r = await db.serviceDetail.updateMany({ where: { serviceId: sid, nameFa: d.nameFa }, data: { price: d.price } });
+          if (r.count > 0) detUpd += r.count; else detNoRow += 1;
+        }));
+      }
+      await setSetting('SANJAG_RATES_REFRESH_14051008', '1');
+      await db.activityLog.create({
+        data: {
+          actor: 'SYSTEM',
+          action: 'پیام ۴۶ — بروزرسانی نرخ خدمات از روی جداول قیمت سنجاق (۸ دی ۱۴۰۵)',
+          detail: `نرخ پایه: ${svcUpd.toLocaleString('fa-IR')} خدمت بروز شد | ${svcMissing.toLocaleString('fa-IR')} قلم یافت نشد | ریزجزئیات: ${detUpd.toLocaleString('fa-IR')} ردیف بروز شد | ${detNoRow.toLocaleString('fa-IR')} ردیف همنام یافت نشد | ${detNoSvc.toLocaleString('fa-IR')} ردیف بدون خدمت مادر | قاعدهٔ پیام ۳۳: سقف بازهٔ ردیف مرجع — گرد ۱۰/۵ هزار تومان`,
+        },
+      }).catch(() => undefined);
+    }
+
     // ۱۰) نسخهٔ سامانه — خودترمیم در برابر مرحلهٔ fix_version وِرک‌فلو
-    if (s.VERSION !== 'v1.6.1') await setSetting('VERSION', 'v1.6.1'); // پیام ۴۳ — استعلام قیمت روز + شبکهٔ تأمین + فروشگاه‌های همکار + نمادها
+    if (s.VERSION !== 'v1.6.2') await setSetting('VERSION', 'v1.6.2'); // پیام ۴۶ — بروزرسانی نرخ خدمات از سنجاق + استعلام بی‌نام منابع با نمایش قیمت استعلامی
 
     done = true;
   } catch {
