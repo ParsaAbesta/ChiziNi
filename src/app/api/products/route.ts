@@ -23,6 +23,26 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const s = await getSettings();
 
+  // پیام ۴۴ بند ۷ (۱۴۰۵/۱۰/۰۷) — «میز محصولات و تولیدات را موقتا خالی کن تا فایل های مورد
+  // نظر را برایت ارسال کنم» (دستور مالک): گیت سمت API — پاسخ فوری خالی + اطلاعیه، بدون کش.
+  // پس از دریافت فایل‌های جدید و درون‌ریزی کاتالوگ: PRODUCTS_EMPTY_MODE='0'.
+  if (s.PRODUCTS_EMPTY_MODE === '1') {
+    return NextResponse.json({
+      enabled: false,
+      products: [],
+      goods: [],
+      software: [],
+      own: [],
+      emptyMode: true,
+      checkout: {
+        minInvoice: parseInt(s.MIN_INVOICE_AMOUNT || '5000000', 10) || 5000000,
+        freshFromIso: s.PRICE_FRESH_FROM,
+        freshFromJalali: freshCutoffLabel(s.PRICE_FRESH_FROM),
+      },
+      notice: 'میز محصولات و تولیدات موقتاً خالی است — تا اعلام قیمت‌های جدید از سوی مدیریت (در انتظار فایل‌های جدید).',
+    });
+  }
+
   // پیام ۲۱: کلید موقت — تا تأیید قیمت‌ها هیچ موجودی و قیمتی به نمایش عمومی نمی‌رود
   // پیام ۴۲: تا مهاجرت انباری (+۲۵٪ و پاک‌سازی فروشگاه‌محور) کامل نشده، میز کالا بسته می‌ماند
   if (!MIZKALA_PUBLIC_ENABLE || s.MIZKALA_MSG42_14051005 !== '1') {

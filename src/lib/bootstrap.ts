@@ -340,7 +340,44 @@ export async function ensureBootstrap(): Promise<void> {
       }
     }
 
-    // ۹) نسخهٔ سامانه — خودترمیم در برابر مرحلهٔ fix_version وِرک‌فلو
+    // ۹) پیام ۴۴ بند ۷ (۱۴۰۵/۱۰/۰۷) — «میز محصولات و تولیدات را موقتا خالی کن تا فایل های مورد
+    //    نظر را برایت ارسال کنم» (دستور مالک):
+    //    • کلید toggle: PRODUCTS_EMPTY_MODE — پیش‌فرض راه‌اندازی اول = '1' (حالت خالی فعال).
+    //    • در «هر» راه‌اندازی تا وقتی '1' است، همهٔ کالاها/تولیدات غیرفعال می‌شوند (active=false)
+    //      تا seedهای دیپلوی که کالا را دوباره upsert می‌کنند خنثی شوند؛ هیچ رکوردی حذف نمی‌شود —
+    //      سفارش‌ها، فاکتورها، استعلام‌های انبار و تاریخچهٔ قیمت کاملاً حفظ می‌شوند.
+    //    • پس از دریافت فایل‌های جدید مالک و درون‌ریزی کاتالوگ جدید: PRODUCTS_EMPTY_MODE='0'.
+    //    • /api/products هم در همین حالت پاسخ خالی + اطلاعیه برمی‌گرداند (گیت سمت API).
+    const emptyMode = (s.PRODUCTS_EMPTY_MODE == null || s.PRODUCTS_EMPTY_MODE === '')
+      ? '1' // راه‌اندازی اول — حالت خالی پیش‌فرض فعال است
+      : s.PRODUCTS_EMPTY_MODE;
+    if (emptyMode === '1' && s.PRODUCTS_EMPTY_MODE !== '1') {
+      await setSetting('PRODUCTS_EMPTY_MODE', '1');
+      await db.activityLog.create({
+        data: {
+          actor: 'SYSTEM',
+          action: 'پیام ۴۴ بند ۷ — میز محصولات و تولیدات موقتاً خالی شد (دستور مالک)',
+          detail: 'حالت خالی میز کالا فعال شد (PRODUCTS_EMPTY_MODE=1) تا فایل‌های جدید مالک دریافت و درون‌ریزی شود — سفارش‌ها و تاریخچه حفظ می‌شود',
+        },
+      }).catch(() => undefined);
+    }
+    if (emptyMode === '1') {
+      const emptied = await db.product.updateMany({
+        where: { active: true },
+        data: { active: false },
+      });
+      if (emptied.count > 0) {
+        await db.activityLog.create({
+          data: {
+            actor: 'SYSTEM',
+            action: 'حالت خالی میز کالا — غیرفعال‌سازی کالاهای بازگشته از seed',
+            detail: `${emptied.count} کالا/تولید غیرفعال شد | PRODUCTS_EMPTY_MODE=1 — تا درون‌ریزی کاتالوگ جدید مالک`,
+          },
+        }).catch(() => undefined);
+      }
+    }
+
+    // ۱۰) نسخهٔ سامانه — خودترمیم در برابر مرحلهٔ fix_version وِرک‌فلو
     if (s.VERSION !== 'v1.6.1') await setSetting('VERSION', 'v1.6.1'); // پیام ۴۳ — استعلام قیمت روز + شبکهٔ تأمین + فروشگاه‌های همکار + نمادها
 
     done = true;
