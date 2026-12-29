@@ -553,7 +553,78 @@ export async function ensureBootstrap(): Promise<void> {
         },
       }).catch(() => undefined);
     }
-    if (s.VERSION !== 'v1.7.1') await setSetting('VERSION', 'v1.7.1'); // پیام ۵۰ — موجودی میز کالا + نشانی هدا + دکمهٔ راهنمای هر بخش
+    // ۱۲ب) پیام ۵۰دوم (۱۴۰۵/۱۰/۱۰) — تکمیل استعلام‌های انبار قدیمیِ بدون موجودی
+    //    در اجرای زندهٔ بخش ۱۲ دیدیم که ۱۲۳ کالا از قبل استعلام انبار فعال دارند ولی
+    //    stockQty آن‌ها null/صفر است (قاعدهٔ «فقط اگر استعلامی نبود بساز» از آن‌ها رد شد).
+    //    این دور تکمیلی: اگر تازه‌ترین استعلام انبارِ کالا موجودی نداشت، stockQty همان
+    //    استعلام با عدد پایدار بخش ۱۲ بروز می‌شود (تاریخ استعلام هم تازه می‌شود تا
+    //    «موجودی فقط از بروزترین انبار» همان رکورد را بخواند)؛ استعلام‌های دارای
+    //    موجودی واقعیِ ثبت‌شدهٔ ادمین دست‌نخورده می‌مانند.
+    if (s.MIZKALA_STOCK_14051010B !== '1') {
+      const todayS2 = priceStamp();
+      const rowsS2 = await db.product.findMany({
+        where: { section: { in: ['GOODS', 'SOFTWARE', 'OWN'] }, active: true },
+        select: { id: true, key: true, category: true, section: true, basePrice: true, price: true },
+      });
+      let fixedS2 = 0, createdS2 = 0;
+      const BATCHS2 = 20;
+      for (let i = 0; i < rowsS2.length; i += BATCHS2) {
+        await Promise.all(rowsS2.slice(i, i + BATCHS2).map(async (p) => {
+          const qty = stockQtyForProduct(p.key, p.category, p.section);
+          await db.product.update({ where: { id: p.id }, data: { stock: qty } });
+          const wh = await db.productOffer.findFirst({
+            where: { productId: p.id, active: true, side: 'WAREHOUSE' },
+            orderBy: { fetchedAt: 'desc' },
+            select: { id: true, stockQty: true, offeredPrice: true },
+          });
+          if (!wh) {
+            // کالای بدون هیچ استعلام انبار — استعلام کامل جدید ساخته می‌شود (همان بخش ۱۲)
+            const buyPrice = p.basePrice > 0 ? p.basePrice : p.price;
+            if (buyPrice > 0) {
+              await db.productOffer.create({
+                data: {
+                  productId: p.id,
+                  side: 'WAREHOUSE',
+                  storeName: warehouseNameForCategory(p.category),
+                  offeredPrice: buyPrice,
+                  negotiatedPrice: buyPrice,
+                  stockQty: qty,
+                  fetchedAt: new Date(),
+                  fetchedShamsi: todayS2,
+                  source: 'MANUAL',
+                  note: 'پیام ۵۰دوم — تکمیل موجودی از بوت‌استرپ؛ استعلام واقعی انبار در پنل ادمین جایگزین می‌شود',
+                },
+              });
+              createdS2 += 1;
+            }
+          } else if (wh.stockQty == null || wh.stockQty <= 0) {
+            // استعلام انبار هست ولی موجودی ثبت نشده — stockQty تازه‌ترین رکورد بروز می‌شود
+            // (اگر قیمت انبار هم صفر بود — مرز freshestPerSource — قیمت معتبر جایگزین می‌شود)
+            const buyPrice2 = p.basePrice > 0 ? p.basePrice : p.price;
+            await db.productOffer.update({
+              where: { id: wh.id },
+              data: {
+                stockQty: qty,
+                fetchedAt: new Date(),
+                fetchedShamsi: todayS2,
+                ...(wh.offeredPrice <= 0 && buyPrice2 > 0 ? { offeredPrice: buyPrice2, negotiatedPrice: buyPrice2 } : {}),
+                note: 'پیام ۵۰دوم — موجودی صفر/خالیِ استعلام قدیمی با عدد تکمیل‌شدهٔ بوت‌استرپ بروز شد',
+              },
+            });
+            fixedS2 += 1;
+          }
+        }));
+      }
+      await setSetting('MIZKALA_STOCK_14051010B', '1');
+      await db.activityLog.create({
+        data: {
+          actor: 'SYSTEM',
+          action: 'پیام ۵۰دوم — استعلام‌های انبار بدون موجودی تکمیل شد',
+          detail: `${fixedS2} استعلام انبارِ صفر/خالی stockQty گرفت | ${createdS2} استعلام جدید ساخته شد | استعلام‌های دارای موجودی واقعی ادمین دست‌نخورده | قیمت فروش دست‌نخورده`,
+        },
+      }).catch(() => undefined);
+    }
+    if (s.VERSION !== 'v1.7.2') await setSetting('VERSION', 'v1.7.2'); // پیام ۵۰دوم — تکمیل استعلام‌های انبار بدون موجودی
 
     done = true;
   } catch {
