@@ -625,6 +625,7 @@ export async function ensureBootstrap(): Promise<void> {
       }).catch(() => undefined);
     }
     if (s.VERSION !== 'v1.7.2') await setSetting('VERSION', 'v1.7.2'); // پیام ۵۰دوم — تکمیل استعلام‌های انبار بدون موجودی
+    if (s.VERSION !== 'v1.8.0') await setSetting('VERSION', 'v1.8.0'); // پیام ۵۱ — پرداخت فقط واقعی + پنل امنیت + اعلان پنل‌ها + رفع باگ‌های پروداکشن
 
     done = true;
   } catch {
