@@ -1,37 +1,45 @@
 // ─── پلن مالی ۲٫۱ (پیام ۴۱) — درگاه پرداخت واقعی (PSP) ─────────────────────
-// جایگزین درگاه شبیه‌سازی‌شدهٔ شاپرک/شتاب: ریدایرکت واقعی به درگاه معتبر +
-// verify سمت سرور. دو تأمین‌کننده پشتیبانی می‌شود:
+// ─── پیام ۵۱: پرداخت «فقط واقعی» — هر مسیر آزمایشی/شبیه‌سازی حذف شد ──────────
+// ریدایرکت واقعی به درگاه معتبر + verify سمت سرور. دو تأمین‌کننده:
 //
-//  • Zibal   (پیش‌فرض) — https://gateway.zibal.ir — merchant از env ZIBAL_MERCHANT.
-//    اگر تنظیم نشود از merchant آزمایشی «zibal» استفاده می‌شود (درگاه واقعی با
-//    چرخهٔ کامل request/start/callback/verify — بدون واریز واقعی؛ برای عبور از
-//    تست فنی). تبدیل به حالت مالی واقعی فقط با قرار دادن مرچنت مالک در env.
-//  • ZarinPal — https://www.zarinpal.com/pg — merchant از env ZARINPAL_MERCHANT.
+//  • Zibal   — https://gateway.zibal.ir — merchant از env ZIBAL_MERCHANT یا تنظیمات پنل مالک
+//  • ZarinPal — https://www.zarinpal.com/pg — merchant از env ZARINPAL_MERCHANT یا تنظیمات پنل مالک
 //
 // مبالغ ورودی این ماژول همیشه «تومان» است و در مرز API به «ریال» (×۱۰) تبدیل می‌شود.
-// هیچ رازی هاردکد نمی‌شود؛ کانفیگ فقط از env خوانده می‌شود (Cloudflare Workers).
-// در صورت نبود کانفیگ، startPsp استرتچی برنمی‌گرداند و جریان قدیمی (شبیه‌سازی
-// داخلی) به‌عنوان fallback باقی می‌ماند تا سایت بلاتکلیف نشود.
+// هیچ رازی هاردکد نمی‌شود؛ کانفیگ از env یا تنظیمات پنل مالک (settings) خوانده می‌شود.
+// در نبود مرچنت واقعی، pspConfig() برنمی‌گرداند و پرداخت فقط از مسیر کارت‌به‌کارت
+// (تأیید دستی ادمین) انجام می‌شود — هیچ درگاه ساختگی/آزمایشی وجود ندارد.
+
+import { getSettings } from '@/lib/settings';
 
 export type PspProvider = 'zibal' | 'zarinpal';
 
 export interface PspConfig {
   provider: PspProvider;
-  merchant: string; // مرچنت واقعی یا 'zibal' (تست)
-  isTest: boolean; // true = مرچنت آزمایشی زibal — بدون واریز واقعی
+  merchant: string; // مرچنت واقعی پذیرنده — بدون مرچنت، تراکنش آغاز نمی‌شود
 }
 
-/** خواندن کانفیگ PSP از env — null یعنی درگاه واقعی کانفیگ نشده (fallback شبیه‌سازی) */
-export function pspConfig(): PspConfig | null {
-  const provider = (process.env.PAY_PSP || '').trim().toLowerCase();
+/**
+ * خواندن کانفیگ PSP — env اولویت دارد، سپس تنظیمات پنل مالک
+ * (کلیدهای PAY_PSP | ZIBAL_MERCHANT | ZARINPAL_MERCHANT).
+ * null یعنی درگاه واقعی کانفیگ نشده — فقط کارت‌به‌کارت در دسترس است.
+ */
+export async function pspConfig(): Promise<PspConfig | null> {
+  let s: Record<string, string> = {};
+  try { s = await getSettings(); } catch { /* بدون تنظیمات — فقط env */ }
+  const provider = (process.env.PAY_PSP || s.PAY_PSP || '').trim().toLowerCase();
+  if (provider === 'off' || provider === 'simulated' || provider === 'none') return null;
   if (provider === 'zarinpal') {
-    const m = (process.env.ZARINPAL_MERCHANT || '').trim();
-    return { provider: 'zarinpal', merchant: m, isTest: false };
+    const m = (process.env.ZARINPAL_MERCHANT || s.ZARINPAL_MERCHANT || '').trim();
+    return m ? { provider: 'zarinpal', merchant: m } : null;
   }
-  if (provider === 'off' || provider === 'simulated') return null;
-  // پیش‌فرض: zibal — با مرچنت مالک یا مرچنت آزمایشی
-  const m = (process.env.ZIBAL_MERCHANT || '').trim() || 'zibal';
-  return { provider: 'zibal', merchant: m, isTest: m === 'zibal' };
+  if (provider === 'zibal') {
+    const m = (process.env.ZIBAL_MERCHANT || s.ZIBAL_MERCHANT || '').trim();
+    return m ? { provider: 'zibal', merchant: m } : null;
+  }
+  // پیش‌فرض: zibal — فقط با مرچنت واقعی؛ بدون مرچنت هیچ درگاهی فعال نیست
+  const m = (process.env.ZIBAL_MERCHANT || s.ZIBAL_MERCHANT || '').trim();
+  return m ? { provider: 'zibal', merchant: m } : null;
 }
 
 export interface PspStartResult {
@@ -145,6 +153,13 @@ function maskPspCard(card?: string): string | undefined {
 
 /** برچسب نمایشی provider برای رسیدها/پنل ادمین */
 export function pspLabel(cfg: PspConfig): string {
-  if (cfg.provider === 'zibal') return cfg.isTest ? 'درگاه واقعی زibal (حالت آزمایشی)' : 'درگاه واقعی زibal';
+  if (cfg.provider === 'zibal') return 'درگاه واقعی زیبال';
   return 'درگاه واقعی زرین‌پال';
+}
+
+/** نام فارسی provider برای UI عمومی */
+export function pspNameFa(provider: string): string {
+  if (provider === 'zarinpal') return 'زرین‌پال';
+  if (provider === 'zibal') return 'زیبال';
+  return 'درگاه پرداخت';
 }

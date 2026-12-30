@@ -2,7 +2,7 @@
 
 // ─── پیام ۲۷ (بازسازی): OrderWizard — جادوگر ثبت سفارش خدمات (رویای پیام‌های ۱۰ تا ۲۵)
 // گام‌ها: ۱ خدمات/سبد → ۲ اطلاعات مشتری → ۳ حالت انجام (حضوری/از راه دور) → ۴ پیش‌فاکتور + کد معرف
-//        → ۵ پرداخت (درگاه شبیه‌سازی‌شده یا کارت‌به‌کارت) → ۶ پایان (کد رهگیری)
+//        → ۵ پرداخت (درگاه واقعی PSP یا کارت‌به‌کارت — پیام ۵۱ شبیه‌سازی حذف شد) → ۶ پایان (کد رهگیری)
 // قواعد: کد ملی معرف در گام ۴ اعتبارسنجی سروری می‌شود؛ مشتری ≠ معرف؛ تخفیف و پورسانت فقط فاکتور اول؛
 // حداقل فاکتور ۵٬۰۰۰٬۰۰۰ تومان؛ متفرقه/درصدی → نیاز به کارشناسی (بدون پرداخت تا قیمت قطعی).
 import { useEffect, useMemo, useState } from 'react';
@@ -13,7 +13,6 @@ import { useAs, type CartItem } from './store';
 import { t } from './i18n';
 import { money, moneyLabel, faDigits, svcName, type ServiceLite } from './util';
 import { ArtTile, ArtWatermark, subjectForService } from './artwork'; // پیام ۲۷ (v11): آیکون طراحی‌شده + واترمارک هر خدمت
-import GatewayDialog from './Gateway';
 import { PriceDisclaimerBanner } from './PriceInquiry'; // دستور مالک: توضیحات نوسان بازار در همهٔ بخش‌ها
 import Sofareshgir from './Sofareshgir'; // ادغام سفارش‌گیر (SG v0.2): همهٔ آپشن‌ها داخل بخش ثبت سفارش
 import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
@@ -78,15 +77,14 @@ export default function OrderWizard() {
   const [rrn, setRrn] = useState('');
   const [busy, setBusy] = useState(false);
   const [busyPay, setBusyPay] = useState(false);
-  const [gatewayOpen, setGatewayOpen] = useState(false);
   const [doneCode, setDoneCode] = useState<string | null>(null);
   // پیام ۴۱ — کانفیگ درگاه واقعی PSP: اگر تنظیم شده باشد، پرداخت با ریدایرکت واقعی انجام می‌شود
-  const [pspCfg, setPspCfg] = useState<{ psp: string; pspTest: boolean; label: string } | null>(null);
+  const [pspCfg, setPspCfg] = useState<{ psp: string; pspName: string; label: string } | null>(null);
   useEffect(() => {
     fetch('/api/payments')
       .then((r) => r.json())
-      .then((d) => { if (d?.ok && d?.psp) setPspCfg({ psp: d.psp, pspTest: !!d.pspTest, label: d.label ?? '' }); })
-      .catch(() => { /* fallback شبیه‌سازی */ });
+      .then((d) => { if (d?.ok && d?.configured && d?.psp) setPspCfg({ psp: d.psp, pspName: d.pspName ?? '', label: d.label ?? '' }); })
+      .catch(() => { /* درگاه کانفیگ نشده — فقط کارت‌به‌کارت */ });
   }, []);
   // ادغام سفارش‌گیر (SG v0.2): انتخاب کاتالوگ — کامل سفارش‌گیر یا خدمات پایهٔ الو شتاب
   const [catalog, setCatalog] = useState<'base' | 'sg'>('base');
@@ -213,29 +211,25 @@ export default function OrderWizard() {
     if (payMethod === 'GATEWAY') {
       const code = await submitOrder();
       if (!code) return;
-      // پیام ۴۱ — پلن مالی ۲٫۱: درگاه واقعی PSP (zibal/zarinpal) — ریدایرکت + callback
-      if (pspCfg) {
-        try {
-          setBusyPay(true);
-          const res = await fetch('/api/payments', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'gateway-start', code, mobile: info.mobile.trim() }),
-          });
-          const d = await res.json();
-          if (!res.ok || !d.redirectUrl) throw new Error(d.message ?? 'آغاز پرداخت ناموفق بود');
-          window.location.href = d.redirectUrl;
-          return; // پس از callback به /pay-result برمی‌گردیم
-        } catch (e) {
-          setBusyPay(false);
-          toast.error(e instanceof Error ? e.message : t('errGeneric', lang));
-          setDoneCode(code);
-          setGatewayOpen(true); // fallback شبیه‌سازی تا سفارش بلاتکلیف نماند
-          return;
-        }
+      // پیام ۵۱ — درگاه واقعی فقط (PSP زیبال/زرین‌پال) — ریدایرکت + callback
+      try {
+        setBusyPay(true);
+        const res = await fetch('/api/payments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'gateway-start', code, mobile: info.mobile.trim() }),
+        });
+        const d = await res.json();
+        if (!res.ok || !d.redirectUrl) throw new Error(d.message ?? 'آغاز پرداخت ناموفق بود');
+        window.location.href = d.redirectUrl;
+        return; // پس از callback به /pay-result برمی‌گردیم
+      } catch (e) {
+        setBusyPay(false);
+        toast.error(e instanceof Error ? e.message : t('errGeneric', lang));
+        setDoneCode(code);
+        finish(code); // پیام ۵۱: هیچ شبیه‌سازی وجود ندارد — سفارش ثبت می‌ماند؛ پرداخت از پیگیری سفارش (کارت‌به‌کارت) انجام می‌شود
+        return;
       }
-      setDoneCode(code);
-      setGatewayOpen(true);
     } else {
       if (rrn.trim().length < 6) {
         toast.error(fa ? 'شمارهٔ پیگیری واریز را وارد کنید' : 'Enter the transfer tracking number');
@@ -629,19 +623,6 @@ export default function OrderWizard() {
             <Button variant="ghost" className="w-full" onClick={() => setStep(3)}>{t('back', lang)}</Button>
           </CardContent>
         </Card>
-      )}
-
-      {/* درگاه شبیه‌سازی‌شدهٔ شاپرک/شتاب */}
-      {doneCode && quote && (
-        <GatewayDialog
-          open={gatewayOpen}
-          onOpenChange={(o) => { setGatewayOpen(o); if (!o && doneCode && step === 4) finish(doneCode); }}
-          code={doneCode}
-          mobile={info.mobile}
-          amount={quote.total}
-          lang={lang}
-          onSuccess={(rrnVal) => { setGatewayOpen(false); finish(doneCode, rrnVal, 'GATEWAY'); }}
-        />
       )}
     </div>
   );

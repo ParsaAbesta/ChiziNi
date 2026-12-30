@@ -48,7 +48,7 @@ async function handle(req: Request) {
   if (action === 'create') {
     const code = (searchParams.get('code') ?? '').trim();
     const mobile = (searchParams.get('mobile') ?? '').trim();
-    const gateway = (searchParams.get('gateway') ?? 'shaparak').trim().toLowerCase();
+    const gateway = (searchParams.get('gateway') ?? 'zibal').trim().toLowerCase();
     const ttlMinutes = Number(searchParams.get('ttl') ?? '30');
 
     const res = await createPayToken({ code, mobile, gateway, ttlMinutes, createdBy: 'API', base });

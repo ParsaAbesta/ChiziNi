@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { money } from './util';
 import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
+import NotificationBell from './NotificationBell'; // پیام ۵۱: اعلان پنل همکار
 
 const moneyL = (v: number, fa: boolean) => money(v, fa ? 'fa' : 'en');
 import { useAs } from './store';
@@ -104,6 +105,7 @@ function HamkarInner({ lang }: { lang: 'fa' | 'en' }) {
           <p className="text-[11px] text-muted-foreground">{me.partner.fullName} — {KIND_LABEL[me.partner.kind]} · <span dir="ltr">{me.partner.code}</span></p>
         </div>
         <Badge variant="secondary">{fa ? 'v1.0.1' : 'v1.0.1'}</Badge>
+        <NotificationBell />
         <SectionHelp view="hamkar" />
         <Button size="sm" variant="outline" onClick={async () => { await fetch('/api/partner/login', { method: 'DELETE' }); setMe(null); }}>
           <LogOut className="h-4 w-4" /> {fa ? 'خروج' : 'Logout'}

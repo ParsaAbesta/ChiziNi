@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { queueReport, logActivity } from '@/lib/reports';
+import { notifyAdmins } from '@/lib/notify'; // پیام ۵۱: اعلان پنل‌ها
 import { formatJalaliTime } from '@/lib/jalali';
 
 export const dynamic = 'force-dynamic';
@@ -32,5 +33,6 @@ export async function POST(req: Request) {
     ].filter(Boolean).join('\n')
   );
   await logActivity('CUSTOMER', 'پیام ارتباط با ما', `${name} — ${phone}`);
+  await notifyAdmins('MESSAGE', `پیام جدید از تماس با ما`, `${name} — ${phone}`, '/admin');
   return NextResponse.json({ ok: true });
 }

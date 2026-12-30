@@ -5,6 +5,7 @@ import { createPartner, partnerCodeValid } from '@/lib/partnerAuth';
 import { ensureBootstrap } from '@/lib/bootstrap';
 import { getSettings } from '@/lib/settings';
 import { logActivity } from '@/lib/reports';
+import { notifyAdmins } from '@/lib/notify'; // پیام ۵۱: اعلان پنل‌ها
 import { partnerReferralLink } from '@/lib/partner';
 import { nationalIdValid, NATIONAL_ID_MSG, HEDA_TRACKING_MSG, HEDA_CONFIRM_MSG } from '@/lib/nationalId';
 
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
     field: d.field ?? null,
   });
   await logActivity('PARTNER', `ثبت‌نام جدید ${d.kind === 'HAMKAR' ? 'همکار فنی' : 'معرف'} — ${created.code} (احراز هویت هدا ✓ کد پیگیری: ${d.hedaTrackingCode})`, d.fullName);
+  await notifyAdmins('MESSAGE', `ثبت‌نام جدید ${d.kind === 'HAMKAR' ? 'همکار فنی' : 'معرف'} — ${d.fullName}`, `کد: ${created.code} — احراز هویت هدا ✓ (کد پیگیری: ${d.hedaTrackingCode})`, '/admin');
 
   const origin = process.env.PUBLIC_BASE_URL || 'https://www.chizini.ir';
   const link = partnerReferralLink(created.code, origin);

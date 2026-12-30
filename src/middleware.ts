@@ -32,6 +32,17 @@ export function middleware(req: NextRequest) {
   if (req.method === 'POST' && pathname === '/api/admin/login' && hit(`login:${ip}`, 8, 60_000)) {
     return NextResponse.json({ error: 'RATE_LIMITED', message: 'تلاش‌های ورود بیش از حد مجاز است — یک دقیقه بعد دوباره تلاش کنید' }, { status: 429 });
   }
+  // پیام ۵۱ — سقف تنگ‌تر برای مسیرهای حساس (ضد اسپم/ضد سوءاستفاده)
+  if (
+    req.method === 'POST' &&
+    (pathname === '/api/payments' || pathname === '/api/contact' || pathname === '/api/join' ||
+      pathname === '/api/orders' || pathname === '/api/products/order' || pathname === '/api/detail-requests' ||
+      pathname === '/api/invest' || pathname === '/api/fund')
+  ) {
+    if (hit(`sens:${ip}`, 14, 60_000)) {
+      return NextResponse.json({ error: 'RATE_LIMITED', message: 'درخواست‌های بیش از حد — کمی بعد دوباره تلاش کنید' }, { status: 429 });
+    }
+  }
   if (req.method === 'POST' && pathname.startsWith('/api/') && hit(`api:${ip}`, 240, 60_000)) {
     return NextResponse.json({ error: 'RATE_LIMITED', message: 'درخواست‌های بیش از حد — کمی بعد دوباره تلاش کنید' }, { status: 429 });
   }

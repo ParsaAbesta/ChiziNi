@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { db } from '@/lib/db';
 import PayClient from './PayClient';
-import PayStateCard, { type PayState } from './PayStateCard';
+import PayStateCard, { type PayPageState } from './PayStateCard';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +37,7 @@ export default async function PayTokenPage({ params }: { params: Promise<{ token
     })
     .catch(() => null);
 
-  let state: PayState;
+  let state: PayPageState;
 
   if (!t) {
     state = { kind: 'error', title: 'لینک پرداخت یافت نشد', message: 'این لینک اشتباه وارد شده یا حذف شده است. برای دریافت لینک جدید با پشتیبانی چیزی‌نی در تماس باشید.' };

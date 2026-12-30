@@ -169,7 +169,9 @@ model Worker {
   mobile     String
   city       String
   field      String // رشتهٔ تخصصی
-  resume     String? // سوابق
+  resume     String?
+  hedaTrackingCode String? // پیام ۴۹ (اصلاح پیام ۵۱): کد پیگیری احراز هویت هدا — ستون در پروداکشن جاافتاده بود
+  hedaVerifiedAt   DateTime? // پیام ۴۹: زمان اعلام تکمیل احراز هویت هدا // سوابق
   status     String      @default("PENDING") // PENDING | APPROVED | REJECTED
   level      String      @default("BRONZE") // BRONZE | SILVER | GOLD
   points     Int         @default(0) // امتیاز تجمعی
@@ -724,6 +726,8 @@ model Partner {
   fullName       String
   mobile         String   @unique
   nationalId     String?  @unique
+  hedaTrackingCode String? // پیام ۴۹ (اصلاح پیام ۵۱): کد پیگیری احراز هویت هدا
+  hedaVerifiedAt   DateTime? // پیام ۴۹: زمان اعلام تکمیل احراز هویت هدا
   passHash       String // sha256(salt + password) — همان الگوریتم پنل مدیریت
   city           String?
   field          String? // رشتهٔ تخصصی (همکار فنی)
@@ -779,4 +783,90 @@ model GeoLog {
   kind      String   @default("PING") // PING | ORDER | PAY
   orderCode String?
   ua        String?
+}
+
+// ─── پیام ۵۱: مرکز اعلان‌ها (نوتیفیکیشن پنل‌ها) ─────────────────────────────
+// هر رویداد مهم برای مخاطبان «ADMIN» یا «HAMKAR» ثبت می‌شود؛ زنگ اعلان سربرگ
+// هر پنل با polling سبک آن را می‌خواند و پس از دیدن «خوانده‌شده» می‌شود.
+model Notification {
+  id        String   @id @default(cuid())
+  audience  String   @default("ADMIN") // ADMIN | HAMKAR
+  kind      String   @default("SYSTEM") // ORDER | PAYMENT | SECURITY | STOCK | MESSAGE | SYSTEM
+  title     String
+  body      String?
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([audience, read])
+  @@index([createdAt])
+}
+
+// ─── پیام ۵۱: نظارت بر امنیت — پنل امنیت ادمین ──────────────────────────────
+// ورود ناموفق/موفق، قفل حساب، ۴۲۹، پرداخت ناموفق مشکوک؛ IP خام ذخیره نمی‌شود.
+model SecurityEvent {
+  id        String   @id @default(cuid())
+  kind      String // LOGIN_FAIL | LOGIN_OK | LOCKOUT | RATE_LIMIT | PAY_FAIL | SUSPECT
+  actor     String?
+  ipHash    String?
+  ua        String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+}
+
+
+// ─── پیام ۴۳ (اصلاح پیام ۵۱): این دو مدل جاافتاده بودند — بدون آن‌ها جدول‌های
+// فروشگاه همکار/فروش در پروداکشن ساخته نمی‌شد (db push با همین schema انجام می‌شود)
+model PartnerStore {
+  id             String   @id @default(cuid())
+  code           String   @unique // PS-XXXXXX — کد پیگیری ثبت‌نام
+  storeName      String
+  ownerName      String
+  ownerNationalId String // کد ملی صاحب فروشگاه — برای احراز هویت
+  mobile         String
+  phone          String?
+  city           String   @default("تهران")
+  address        String
+  website        String?
+  category       String   @default("OTHER") // COMPUTER | MOBILE | APPLIANCE | DIGITAL | OTHER
+  // ─── جواز و پروانه کسب — الزامی ───
+  licenseType    String   @default("جواز کسب") // جواز کسب | پروانه کسب | مجوز ثبت‌شده
+  licenseNumber  String
+  licenseIssuer  String? // اتحادیه / دایرهٔ اصناف صادرکننده
+  // ─── احراز هویت اجباری — وضعیت هر مرحله (توسط ادمین/مالک پس از استعلام سایت‌ها) ───
+  verifyMojavez  Boolean  @default(false) // درگاه ملی مجوزهای کشور — اعتبار جواز (mojavez.ir)
+  verifyShahkar  Boolean  @default(false) // شاهکار — تطابق موبایل با هویت صاحب فروشگاه (shahkar.ir)
+  verifyNeshani  Boolean  @default(false) // نشانی ملی — صحت نشانی محل کسب (neshani.ir)
+  verifyTax      Boolean  @default(false) // ثبت‌نام مالیاتی / کد اقتصادی (my.tax.gov.ir)
+  verifiedAt     DateTime?
+  verifiedBy     String?
+  // ─── پورسانت مطابق ترب — با ثبت‌کننده توافق‌شده؛ در محاسبات فروش لحاظ می‌شود ───
+  commissionPct  Float    @default(0) // درصد پورسانت توافق‌شده روی فروش (مدل ترب = صفر)
+  commissionAgreedAt DateTime?
+  commissionNote String?
+  // ─── تسویه به قیمت انبار ───
+  warehouseTerms Boolean  @default(true) // تسویهٔ کالا به قیمت انبار — پیش‌شرط همکاری
+  status         String   @default("SUBMITTED") // SUBMITTED | ID_CHECK | LICENSE_CHECK | ACTIVE | REJECTED
+  rejectReason   String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  sales          PartnerStoreSale[]
+}
+
+// ─── پیام ۴۳: فروش ثبت‌شدهٔ هر فروشگاه همکار — پورسانت توافق‌شده در محاسبات لحاظ می‌شود ──
+// مبلغ فروش = قیمت فروش نمایش‌داده‌شده در میز کالا | تسویه فروشگاه = قیمت انبار
+// پورسانت = amount × commissionPct٪ (در لحظهٔ ثبت فروش محاسبه و قفل می‌شود)
+model PartnerStoreSale {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     PartnerStore @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  amount    Int // مبلغ فروش (تومان) — قیمت فروش نمایش‌داده‌شده
+  warehouseAmount Int @default(0) // تسویه به قیمت انبار (تومان) — محرمانه
+  commission Int   @default(0) // پورسانت محاسبه‌شده (تومان) = amount × pct
+  note      String?
+  createdAt DateTime @default(now())
+  @@index([storeId])
 }

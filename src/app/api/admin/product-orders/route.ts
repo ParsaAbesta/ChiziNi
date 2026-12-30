@@ -106,7 +106,7 @@ export async function PATCH(req: Request) {
   await queueReport(
     'REFERRAL',
     `واریز پورسانت معرف سفارش کالای ${po.code} ثبت شد`,
-    [`معرف: ${po.referrerCode ?? '—'} | زمان: ${formatJalaliTime(now)} | مبلغ: محرمانه (در دیتابیس)`]
+    [`معرف: ${po.referrerCode ?? '—'} | زمان: ${formatJalaliTime(now)} | مبلغ: محرمانه (در دیتابیس)`].join('\n')
   );
   await logActivity('ADMIN', `ثبت واریز پورسانت ${po.code}`);
   return NextResponse.json({ ok: true });

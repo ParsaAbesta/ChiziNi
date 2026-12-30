@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { computeQuote } from '@/lib/pricing';
 import { orderCode } from '@/lib/constants';
 import { queueReport, logActivity } from '@/lib/reports';
+import { notifyAdmins, notifyHamkar } from '@/lib/notify'; // پیام ۵۱: اعلان پنل‌ها
 import { formatJalaliTime } from '@/lib/jalali';
 import { ORDER_STATUS } from '@/lib/constants';
 import { logGeo } from '@/lib/geo';
@@ -179,6 +180,8 @@ export async function POST(req: Request) {
     ].filter(Boolean).join('\n')
   );
   await logActivity('CUSTOMER', `ثبت سفارش ${code}`, `مبلغ: ${quote.total} | حالت: ${d.mode}`);
+  await notifyAdmins('ORDER', `سفارش خدمات جدید — ${code}`, `مبلغ ${quote.total.toLocaleString('fa-IR')} تومان — در انتظار پرداخت/بررسی`, '/admin');
+  await notifyHamkar('ORDER', `سفارش خدمات جدید ثبت شد`, `کد ${code} — پس از پرداخت و کارشناسی، تخصیص از تب «سفارش‌ها» اعلام می‌شود.`, '/hamkar');
 
   return NextResponse.json({
     ok: true,

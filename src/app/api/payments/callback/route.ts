@@ -3,7 +3,8 @@ import { db } from '@/lib/db';
 import { queueReport, logActivity } from '@/lib/reports';
 import { ORDER_STATUS } from '@/lib/constants';
 import { logGeo } from '@/lib/geo';
-import { pspConfig, pspVerify, pspLabel } from '@/lib/psp';
+import { pspConfig, pspVerify, pspLabel, pspNameFa } from '@/lib/psp';
+import { notifyAdmins } from '@/lib/notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ function originOf(req: Request): string {
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const paymentId = (u.searchParams.get('paymentId') || '').trim();
-  const cfg = pspConfig();
+  const cfg = await pspConfig();
   const base = originOf(req);
   const back = (status: 'ok' | 'fail', extra: Record<string, string>) => {
     const q = new URLSearchParams({ status, ...extra });
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
 
   // Idempotent — پرداخت قبلاً تأیید شده
   if (payment.status === 'SUCCESS') {
-    return back('ok', { code: payment.order.code, rrn: payment.rrn ?? '', psp: cfg.provider, test: cfg.isTest ? '1' : '0' });
+    return back('ok', { code: payment.order.code, rrn: payment.rrn ?? '', psp: cfg.provider, test: '0' });
   }
 
   const token = u.searchParams.get('trackId') || u.searchParams.get('Authority') || u.searchParams.get('authority') || '';
@@ -86,5 +87,6 @@ export async function GET(req: Request) {
     ].join('\n')
   );
   await logActivity('CUSTOMER', `پرداخت موفق (درگاه واقعی) ${payment.order.code}`, `${payment.amount} تومان — RRN ${v.refId}`);
-  return back('ok', { code: payment.order.code, rrn: v.refId, psp: cfg.provider, test: cfg.isTest ? '1' : '0' });
+  await notifyAdmins('PAYMENT', `پرداخت موفق — ${payment.order.code}`, `${pspNameFa(cfg.provider)} — مبلغ ${payment.amount.toLocaleString('fa-IR')} تومان (رسید ${v.refId})`, '/admin');
+  return back('ok', { code: payment.order.code, rrn: v.refId, psp: cfg.provider, test: '0' });
 }

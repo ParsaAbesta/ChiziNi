@@ -217,7 +217,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       NO_RATING: 'ابتدا رضایت مشتری باید ثبت شود',
       ALREADY_SETTLED: 'این سفارش قبلاً تسویه شده است',
     };
-    return NextResponse.json({ error: result.reason, message: fa[result.reason] ?? result.reason }, { status: 400 });
+    return NextResponse.json({ error: result.reason, message: fa[result.reason as keyof typeof fa] ?? result.reason }, { status: 400 });
   }
   // محرمانگی: فقط نتیجهٔ موفقیت برگردانده می‌شود؛
   // مبالغ سهم‌ها (۴/۷ مجری، ۱/۷ معرف، ۲/۷ چیزی‌نی) هرگز به رابط کاربری ارسال نمی‌شود

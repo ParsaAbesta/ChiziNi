@@ -73,7 +73,7 @@ export async function PATCH(req: Request) {
     await queueReport(
       'REFERRAL',
       `واریز پورسانت خدمات سفارش ${r.order.code} ثبت شد`,
-      [`معرف: ${r.referrerNat} | مبلغ: محرمانه (در دیتابیس) | زمان: ${formatJalaliTime(now)}`]
+      [`معرف: ${r.referrerNat} | مبلغ: محرمانه (در دیتابیس) | زمان: ${formatJalaliTime(now)}`].join('\n')
     );
     await logActivity('ADMIN', `ثبت واریز پورسانت خدمات ${r.order.code}`);
     return NextResponse.json({ ok: true });
@@ -86,7 +86,7 @@ export async function PATCH(req: Request) {
   await queueReport(
     'REFERRAL',
     `واریز پورسانت کالای ${po.code} ثبت شد`,
-    [`معرف: ${po.referrerCode ?? '—'} | مبلغ: محرمانه (در دیتابیس) | زمان: ${formatJalaliTime(now)}`]
+    [`معرف: ${po.referrerCode ?? '—'} | مبلغ: محرمانه (در دیتابیس) | زمان: ${formatJalaliTime(now)}`].join('\n')
   );
   await logActivity('ADMIN', `ثبت واریز پورسانت کالا ${po.code}`);
   return NextResponse.json({ ok: true });

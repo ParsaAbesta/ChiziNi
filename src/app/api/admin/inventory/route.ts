@@ -47,7 +47,7 @@ export async function GET(req: Request) {
         shamsi: o.fetchedShamsi,
       }))
     );
-    const freshest = pos.reduce<string | null>((acc, o) => (!acc || o.fetchedAt > acc ? o.fetchedAt.toISOString() : acc), null);
+    const freshest = pos.reduce<string | null>((acc, o) => (!acc || o.fetchedAt.toISOString() > acc ? o.fetchedAt.toISOString() : acc), null);
     products.push({
       id: p.id,
       key: p.key,

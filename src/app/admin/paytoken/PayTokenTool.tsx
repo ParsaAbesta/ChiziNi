@@ -18,9 +18,8 @@ interface TokenRow {
 }
 
 const GATEWAYS = [
-  { key: 'shaparak', fa: 'شاپرک/شتاب' },
+  { key: 'zibal', fa: 'زیبال' },
   { key: 'zarinpal', fa: 'زرین‌پال' },
-  { key: 'idpay', fa: 'آیدی‌پی' },
 ];
 
 const TTLS = [30, 60, 120, 240, 1440];

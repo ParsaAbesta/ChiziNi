@@ -9,7 +9,7 @@ import { CheckCircle2, Clock, Loader2, Package, Search, Star, ShieldCheck, Credi
 import { useAs } from './store';
 import { t } from './i18n';
 import { money, moneyLabel, faDigits } from './util';
-import GatewayDialog from './Gateway';
+import RealPayDialog from './RealPay'; // پیام ۵۱: درگاه واقعی فقط — جایگزین شبیه‌سازی
 import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -179,7 +179,7 @@ export default function Track() {
                   {data.kind === 'PRODUCT' ? <Package className="h-5 w-5 text-primary" /> : <Clock className="h-5 w-5 text-primary" />}
                   <span className="font-extrabold" dir="ltr">{data.code}</span>
                 </div>
-                <Badge variant="default">{t(STATUS_KEYS[data.status] ?? 'status', lang)}</Badge>
+                <Badge variant="default">{t((STATUS_KEYS[data.status] ?? 'status') as Parameters<typeof t>[0], lang)}</Badge>
               </div>
               <Separator />
               {data.kind === 'SERVICE' && data.items && (
@@ -209,7 +209,7 @@ export default function Track() {
                     <CreditCard className="h-4 w-4" />
                     {t('payPendingBtn', lang)}
                   </Button>
-                  <GatewayDialog open={payOpen} onOpenChange={setPayOpen} code={data.code} mobile={mobile} amount={data.total} lang={lang} onSuccess={() => { setPayOpen(false); lookup(data.code, mobile); }} />
+                  <RealPayDialog open={payOpen} onOpenChange={setPayOpen} code={data.code} mobile={mobile} amount={data.total} lang={lang} onSuccess={() => { setPayOpen(false); lookup(data.code, mobile); }} />
                 </>
               )}
               {data.status === 'EXPERT_REVIEW' && (

@@ -88,7 +88,7 @@ export function formatJalali(date: Date, lang: 'fa' | 'en' = 'fa'): string {
 }
 
 /** تاریخ + ساعت به وقت تهران — برای گزارش‌ها: ۱۴۰۵/۰۹/۱۵ — ساعت ۲۱:۳۰ */
-export function formatJalaliTime(date: Date): string {
+export function formatJalaliTime(date: Date, _lang?: string): string {
   const time = new Intl.DateTimeFormat('fa-IR', {
     timeZone: TEHRAN_TZ,
     hour: '2-digit',

@@ -18,6 +18,8 @@ import {
   PriceToolsTab, PartnerStoresTab,
 } from './AdminExtra';
 import { SgTab } from './AdminSg'; // سفارش‌گیر (SG) v0.2
+import NotificationBell from './NotificationBell'; // پیام ۵۱: اعلان پنل‌ها
+import { SecurityTab } from './AdminSecurity'; // پیام ۵۱: پنل نظارت بر امنیت
 import { SG_BANK_ACCOUNTS } from '@/lib/sg'; // پیام ۴۱ — حساب‌های ملی/مهر برای انتخاب مقصد واریز
 import { FundsTab, PartnersTab, GeoTab } from './AdminV11'; // v1.0.1 — کیف پول/همکاران/موقعیت زنده
 import { Button } from '@/components/ui/button';
@@ -45,7 +47,7 @@ function patch<T = { ok: boolean }>(url: string, body: unknown) {
 type Tab =
   | 'dashboard' | 'orders' | 'payments' | 'funds' | 'productOrders' | 'referrals' | 'partners' | 'geo' | 'workers'
   | 'reports' | 'settings' | 'inventory' | 'stores' | 'warehouses' | 'daily'
-  | 'proposals' | 'stages' | 'coordination' | 'audit' | 'assistant' | 'sg' | 'prices' | 'partnerStores';
+  | 'proposals' | 'stages' | 'coordination' | 'audit' | 'assistant' | 'sg' | 'prices' | 'partnerStores' | 'security';
 
 const TABS: { id: Tab; label: string; ownerOnly?: boolean }[] = [
   { id: 'dashboard', label: 'داشبورد' },
@@ -68,6 +70,7 @@ const TABS: { id: Tab; label: string; ownerOnly?: boolean }[] = [
   { id: 'warehouses', label: 'انبارها' },
   { id: 'daily', label: 'قیمت روزانه' },
   { id: 'proposals', label: 'پیشنهادهای قیمت' },
+  { id: 'security', label: 'امنیت' }, // پیام ۵۱ — نظارت بر امنیت + اعلان دستی
   { id: 'reports', label: 'گزارش‌ها' },
   { id: 'assistant', label: 'دستیار هوشمند' },
   { id: 'settings', label: 'تنظیمات', ownerOnly: true },
@@ -116,6 +119,7 @@ export default function Admin() {
           </p>
         </div>
         <Badge variant={session.role === 'OWNER' ? 'default' : 'secondary'}>{session.role}</Badge>
+        <NotificationBell />
         <Button size="sm" variant="outline" onClick={async () => { await fetch('/api/admin/login', { method: 'DELETE' }); setSession(null); }}>
           <LogOut className="h-4 w-4" /> {fa ? 'خروج' : 'Logout'}
         </Button>
@@ -147,6 +151,7 @@ export default function Admin() {
         {tab === 'partners' && <PartnersTab ownerRole={session.role === 'OWNER'} />}
         {tab === 'geo' && session.role === 'OWNER' && <GeoTab />}
         {tab === 'workers' && <WorkersTab />}
+        {tab === 'security' && <SecurityTab role={session.role} />}
         {tab === 'reports' && <ReportsTab />}
         {tab === 'settings' && session.role === 'OWNER' && <SettingsTab />}
         {tab === 'inventory' && <InventoryTab lang={lang} />}
@@ -527,6 +532,9 @@ const SETTING_FIELDS: { key: string; label: string; secret?: boolean; note?: str
   { key: 'ADMIN_PASSWORD', label: 'رمز بوت‌استریپ مالک', secret: true, note: 'پس از تغییر، همهٔ نشست‌ها باطل می‌شود' },
   { key: 'TICK_SECRET', label: 'کلید کرن شبانه', secret: true, note: '/api/tick?key=… هر شب ۲۱:۳۰' },
   { key: 'VERSION', label: 'ورژن' },
+  { key: 'PAY_PSP', label: 'درگاه پرداخت واقعی (zibal/zarinpal/off)', note: 'پیام ۵۱ — فقط پرداخت واقعی؛ با «off» فقط کارت‌به‌کارت' },
+  { key: 'ZIBAL_MERCHANT', label: 'مرچنت زیبال (پذیرندگی واقعی)', secret: true, note: 'از پنل زیبال → merchant؛ خالی = درگاه غیرفعال' },
+  { key: 'ZARINPAL_MERCHANT', label: 'مرچنت زرین‌پال (پذیرندگی واقعی)', secret: true, note: 'از پنل زرین‌پال → merchant؛ خالی = درگاه غیرفعال' },
   { key: 'SUPPORT_PHONE', label: 'تلفن پشتیبانی (فوتر)' },
   { key: 'ACCOUNT_NAME', label: 'نام حساب شرکت' },
   { key: 'MIN_INVOICE_AMOUNT', label: 'حداقل مبلغ فاکتور (تومان)' },

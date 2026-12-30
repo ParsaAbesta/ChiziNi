@@ -1,13 +1,13 @@
 'use client';
 
 // ─── کارت پرداخت مستقیم — لینک /pay/<token> ──────────────────────────────
-// مبلغ و کد سفارش از توکن (سرور) می‌آید؛ درگاه انتخابی با چیپ‌ها عوض می‌شود
-// (زرین‌پال | آیدی‌پی | شاپرک/شتاب) و چرخهٔ پرداخت با همان دیالوگ درگاه اصلی
-// (GatewayDialog) اجرا می‌شود: کارت ← رمز دوم ← OTP ← رسید.
+// پیام ۵۱: پرداخت «فقط واقعی» — ریدایرکت به درگاه PSP واقعی (زیبال/زرین‌پال) با
+// verify سمت سرور؛ اگر مرچنت تنظیم نشده باشد، دیالوگ RealPay مسیر کارت‌به‌کارت
+// (تأیید دستی ادمین) را می‌دهد. هیچ چرخهٔ کارت/رمز/OTP ساختگی وجود ندارد.
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Landmark, Lock, ShieldCheck, Zap } from 'lucide-react';
 import { toast } from 'sonner';
-import GatewayDialog from '@/components/as/Gateway';
+import RealPayDialog from '@/components/as/RealPay';
 import type { Lang } from '@/components/as/i18n';
 
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
@@ -16,8 +16,8 @@ const money = (v: number): string => toFa(Math.round(v).toLocaleString('en-US'))
 
 const GATEWAY_CHIPS = [
   { id: 'zarinpal', label: 'زرین‌پال', cls: 'border-purple-400/60 bg-purple-500/15 text-purple-300' },
-  { id: 'idpay', label: 'آیدی‌پی', cls: 'border-sky-400/60 bg-sky-500/15 text-sky-300' },
-  { id: 'shaparak', label: 'شاپرک/شتاب', cls: 'border-emerald-400/60 bg-emerald-500/15 text-emerald-300' },
+  { id: 'zibal', label: 'زیبال', cls: 'border-orange-400/60 bg-orange-500/15 text-orange-300' },
+  { id: 'card', label: 'کارت‌به‌کارت', cls: 'border-emerald-400/60 bg-emerald-500/15 text-emerald-300' },
 ] as const;
 
 interface Props {
@@ -33,14 +33,14 @@ export default function PayClient({ code, mobile, amount, gateway, expiresAt, cu
   const [gw, setGw] = useState<string>(gateway);
   const [open, setOpen] = useState(false);
   const [rrn, setRrn] = useState<string | null>(null);
-  const [pspCfg, setPspCfg] = useState<{ psp: string; pspTest: boolean } | null>(null);
+  const [pspCfg, setPspCfg] = useState<{ psp: string; pspName: string } | null>(null);
   const [busyPsp, setBusyPsp] = useState(false);
-  // پیام ۴۱ — اگر درگاه واقعی کانفیگ شده باشد، پرداخت با ریدایرکت واقعی انجام می‌شود
+  // پیام ۵۱ — فقط درگاه واقعی؛ در نبود مرچنت، مسیر کارت‌به‌کارت با RealPayDialog
   useEffect(() => {
     fetch('/api/payments')
       .then((r) => r.json())
-      .then((d) => { if (d?.ok && d?.psp) setPspCfg({ psp: d.psp, pspTest: !!d.pspTest }); })
-      .catch(() => { /* fallback شبیه‌سازی */ });
+      .then((d) => { if (d?.ok && d?.configured && d?.psp) setPspCfg({ psp: d.psp, pspName: d.pspName ?? '' }); })
+      .catch(() => { /* درگاه کانفیگ نشده */ });
   }, []);
   async function startRealGateway() {
     if (busyPsp) return;
@@ -55,7 +55,7 @@ export default function PayClient({ code, mobile, amount, gateway, expiresAt, cu
       if (!res.ok || !d.redirectUrl) throw new Error(d.message ?? 'آغاز پرداخت ناموفق بود');
       window.location.href = d.redirectUrl;
     } catch {
-      // fallback به دیالوگ داخلی تا کاربر بلاتکلیف نماند
+      toast.error('ارتباط با درگاه پرداخت ناموفق بود — کارت‌به‌کارت را امتحان کنید');
       setOpen(false);
       setTimeout(() => setOpen(true), 50);
       setBusyPsp(false);
@@ -74,7 +74,9 @@ export default function PayClient({ code, mobile, amount, gateway, expiresAt, cu
   const mm = left === null ? 0 : Math.floor(left / 60_000);
   const ss = left === null ? 0 : Math.floor((left % 60_000) / 1000);
   const expired = left !== null && left <= 0;
-  const chip = GATEWAY_CHIPS.find((c) => c.id === gw) ?? GATEWAY_CHIPS[2];
+  const chip = pspCfg
+    ? (GATEWAY_CHIPS.find((c) => c.id === pspCfg.psp) ?? { label: pspCfg.pspName || 'درگاه پرداخت', cls: 'border-emerald-400/60 bg-emerald-500/15 text-emerald-300' })
+    : GATEWAY_CHIPS[2];
 
   return (
     <div className="glass glass-card w-full max-w-md rounded-3xl border border-white/10 p-6 shadow-2xl">
@@ -165,8 +167,7 @@ export default function PayClient({ code, mobile, amount, gateway, expiresAt, cu
                 startRealGateway();
                 return;
               }
-              setOpen(false);
-              setTimeout(() => setOpen(true), 50);
+              setOpen(true); // پیام ۵۱: درگاه کانفیگ نشده — مسیر واقعی کارت‌به‌کارت
             }}
             className="neon-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -181,18 +182,17 @@ export default function PayClient({ code, mobile, amount, gateway, expiresAt, cu
         </>
       )}
 
-      {/* دیالوگ درگاه (شبکهٔ شاپرک/شتاب) */}
-      <GatewayDialog
+      {/* پیام ۵۱ — مسیر واقعی کارت‌به‌کارت وقتی درگاه PSP فعال نیست */}
+      <RealPayDialog
         open={open && !expired}
         onOpenChange={setOpen}
         code={code}
         mobile={mobile}
         amount={amount}
         lang={'fa' as Lang}
-        onSuccess={(r) => {
+        onSuccess={() => {
           setOpen(false);
-          setRrn(r);
-          toast.success('پرداخت با موفقیت انجام شد');
+          toast.success('رسید شما ثبت شد — پس از تأیید ادمین، سفارش پرداخت‌شده می‌شود');
         }}
       />
     </div>

@@ -2,8 +2,8 @@ import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
-// ─── پیام ۴۱ — صفحهٔ رسید پرداخت واقعی (پس از callback درگاه PSP) ───────────
-// /pay-result?status=ok|fail&code=…&rrn=…&psp=zibal|zarinpal&test=0|1
+// ─── پیام ۴۱ + ۵۱ — صفحهٔ رسید پرداخت واقعی (پس از callback درگاه PSP) ───────
+// /pay-result?status=ok|fail&code=…&rrn=…&psp=zibal|zarinpal
 // سبک همان هویت چیزی‌نی؛ بدون وابستگی به JS سمت کلاینت.
 export default async function PayResultPage({
   searchParams,
@@ -15,8 +15,7 @@ export default async function PayResultPage({
   const code = typeof sp.code === 'string' ? sp.code : '';
   const rrn = typeof sp.rrn === 'string' ? sp.rrn : '';
   const psp = typeof sp.psp === 'string' ? sp.psp : '';
-  const isTest = sp.test === '1';
-  const pspName = psp === 'zarinpal' ? 'زرین‌پال' : psp === 'zibal' ? 'زibal' : 'درگاه پرداخت';
+  const pspName = psp === 'zarinpal' ? 'زرین‌پال' : psp === 'zibal' ? 'زیبال' : 'درگاه پرداخت';
 
   const label = status === 'ok'
     ? `پرداخت با موفقیت از ${pspName} انجام شد`
@@ -54,7 +53,7 @@ export default async function PayResultPage({
           ) : null}
           <p className="flex items-center justify-between gap-2">
             <span className="text-white/60">درگاه</span>
-            <b className="font-bold">{pspName}{isTest ? ' — حالت آزمایشی' : ''}</b>
+            <b className="font-bold">{pspName}</b>
           </p>
         </div>
 

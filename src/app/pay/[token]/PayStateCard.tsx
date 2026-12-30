@@ -10,6 +10,19 @@ export interface PayState {
   amount?: number;
 }
 
+/** پیام ۵۱ — حالت «آمادهٔ پرداخت» با دادهٔ کامل سفارش (اصلاح تایپ ناقص) */
+export interface PayReadyState {
+  kind: 'ready';
+  code: string;
+  mobile: string;
+  amount: number;
+  gateway: string;
+  expiresAt: string;
+  customerName: string;
+}
+
+export type PayPageState = PayState | PayReadyState;
+
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 const toFa = (v: string | number): string => String(v).replace(/[0-9]/g, (c) => FA_DIGITS[Number(c)]);
 const money = (v: number): string => toFa(Math.round(v).toLocaleString('en-US'));

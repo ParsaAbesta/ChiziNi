@@ -65,9 +65,20 @@ export async function GET(req: Request) {
     take: 100,
     include: {
       customer: { select: { fullName: true, mobile: true, address: true, plaque: true, floor: true, unit: true, postalCode: true } },
-      stages: { orderBy: { createdAt: 'asc' } },
     },
   });
+  // اصلاح پیام ۵۱: مدل Order رابطهٔ stages ندارد — مراحل از InvoiceStage با orderId خوانده می‌شود
+  const orderIds = orders.map((o) => o.id);
+  const allStages = orderIds.length
+    ? await db.invoiceStage.findMany({ where: { orderId: { in: orderIds } }, orderBy: { createdAt: 'asc' } })
+    : [];
+  const stagesByOrder = new Map<string, typeof allStages>();
+  for (const st of allStages) {
+    if (!st.orderId) continue;
+    const list = stagesByOrder.get(st.orderId) ?? [];
+    list.push(st);
+    stagesByOrder.set(st.orderId, list);
+  }
   return NextResponse.json({
     orders: orders.map((o) => ({
       id: o.id,
@@ -77,7 +88,7 @@ export async function GET(req: Request) {
       total: o.total,
       createdAt: o.createdAt,
       customer: o.customer,
-      stages: o.stages,
+      stages: stagesByOrder.get(o.id) ?? [],
     })),
   });
 }

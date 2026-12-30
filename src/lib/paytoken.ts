@@ -7,13 +7,13 @@ import { db } from '@/lib/db';
 import { ORDER_STATUS } from '@/lib/constants';
 
 export const MAX_ACTIVE_PER_ORDER = 8;
-export const PAYTOKEN_GATEWAYS = ['shaparak', 'zarinpal', 'idpay'] as const;
+export const PAYTOKEN_GATEWAYS = ['zibal', 'zarinpal'] as const;
 export type PayTokenGateway = (typeof PAYTOKEN_GATEWAYS)[number];
 
 export const PAYTOKEN_GATEWAY_FA: Record<string, string> = {
-  shaparak: 'شاپرک/شتاب',
+  zibal: 'زیبال',
   zarinpal: 'زرین‌پال',
-  idpay: 'آیدی‌پی',
+  card: 'کارت‌به‌کارت',
 };
 
 /** UUID تصادفی بدون خط تیره (۳۲ نویسهٔ هگز — امن در Worker و Node) */
@@ -36,7 +36,7 @@ export function clampTtlMinutes(ttl: number): number {
 }
 
 export function normalizeGateway(raw: string): PayTokenGateway {
-  return (PAYTOKEN_GATEWAYS as readonly string[]).includes(raw) ? (raw as PayTokenGateway) : 'shaparak';
+  return (PAYTOKEN_GATEWAYS as readonly string[]).includes(raw) ? (raw as PayTokenGateway) : 'zibal';
 }
 
 export interface PayTokenRow {

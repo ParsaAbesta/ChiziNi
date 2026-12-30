@@ -846,3 +846,34 @@ model PartnerStoreSale {
   createdAt DateTime @default(now())
   @@index([storeId])
 }
+
+// ─── پیام ۵۱: مرکز اعلان‌ها (نوتیفیکیشن پنل‌ها) ─────────────────────────────
+// هر رویداد مهم برای مخاطبان «ADMIN» یا «HAMKAR» ثبت می‌شود؛ زنگ اعلان سربرگ
+// هر پنل با polling سبک آن را می‌خواند و پس از دیدن «خوانده‌شده» می‌شود.
+model Notification {
+  id        String   @id @default(cuid())
+  audience  String   @default("ADMIN") // ADMIN | HAMKAR
+  kind      String   @default("SYSTEM") // ORDER | PAYMENT | SECURITY | STOCK | MESSAGE | SYSTEM
+  title     String
+  body      String?
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([audience, read])
+  @@index([createdAt])
+}
+
+// ─── پیام ۵۱: نظارت بر امنیت — پنل امنیت ادمین ──────────────────────────────
+// ورود ناموفق/موفق، قفل حساب، ۴۲۹، پرداخت ناموفق مشکوک؛ IP خام ذخیره نمی‌شود.
+model SecurityEvent {
+  id        String   @id @default(cuid())
+  kind      String // LOGIN_FAIL | LOGIN_OK | LOCKOUT | RATE_LIMIT | PAY_FAIL | SUSPECT
+  actor     String?
+  ipHash    String?
+  ua        String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+}

@@ -47,7 +47,7 @@ export async function POST() {
 /** PATCH — فرمان ادامهٔ عملیات (رفع توقف): مالک همیشه؛ ادمین فقط پس از ۳ ساعت (اسکِیلِیشن) */
 export async function PATCH() {
   const session = await getSession();
-  if (!(await isAdmin())) return unauthorized();
+  if (!(await isAdmin()) || !session) return unauthorized();
   await checkFreezeEscalation();
   if (session.role !== 'OWNER') {
     // گارد زمانی ادمین داخل resolveFreeze هم اعمال می‌شود — اینجا پیام واضح می‌دهیم

@@ -8,6 +8,7 @@ import { isFirstInvoiceAnyDesk } from '@/lib/referral';
 import { loyaltyFor, pickDiscountAmount, LOYALTY_LABELS } from '@/lib/loyalty';
 import { plusRecordFor, plusPctFromRecord } from '@/lib/plus';
 import { queueReport, logActivity } from '@/lib/reports';
+import { notifyAdmins, notifyHamkar } from '@/lib/notify'; // پیام ۵۱: اعلان پنل‌ها
 import { formatJalaliTime } from '@/lib/jalali';
 import { HEAVY_GOODS_CATEGORIES, MIZKALA_PUBLIC_ENABLE } from '@/lib/constants';
 import { logGeo } from '@/lib/geo';
@@ -219,6 +220,8 @@ export async function POST(req: Request) {
     ].filter(Boolean).join('\n')
   );
   await logActivity('CUSTOMER', `سفارش کالا ${code}`, `کالا: ${product.nameFa} × ${d.qty} | مبلغ: ${total}`);
+  await notifyAdmins('ORDER', `سفارش کالا جدید — ${code}`, `${product.nameFa} × ${d.qty.toLocaleString('fa-IR')} — مبلغ ${total.toLocaleString('fa-IR')} تومان`, '/admin');
+  await notifyHamkar('ORDER', `سفارش کالای جدید ثبت شد`, `کد ${code} — وضعیت در تب «سفارش‌های کالا» پنل شما`, '/hamkar');
 
   // پاسخ — شکل دقیق OrderResult در Products.tsx (بدون هیچ سهم محرمانه)
   return NextResponse.json({
