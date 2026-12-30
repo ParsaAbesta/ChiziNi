@@ -20,19 +20,32 @@ export const PRICE_RULE_V3 = 'SELL=MAX(MSG42+25% FLOOR, REF×(1+MARGIN)) · UP-O
  *  وابستگی فروشگاه حذف شده است (موجودی‌های فروشگاه‌محور پاک شدند) — مرجع = refPrice ثبت‌شدهٔ کالا. */
 export const PRICE_RULE_MARKET_UNDERCUT = 'SELL=MAX(MSG42+25% FLOOR, REF×(1+MARGIN)) · UP-ONLY · STOCK=FRESHEST(WAREHOUSE)';
 
-/** محاسبهٔ پایهٔ فروش کالا بر پایهٔ پیام ۴۲ — مشترک بین فهرست عمومی و صفحهٔ پرداخت
+// ─── پیام ۵۲ (۱۴۰۵/۱۰/۱۰) — قاعدهٔ جدید قیمت‌گذاری از دستور مالک ───────────
+// «استعلام قیمت ها را از تمام فروشگاه ها در بیاور و با قیمت ۱۰۰۰ تومان زیر قیمت
+//  ارزانترین فروشگاه برای فروش بگذار. (درصورت تطابق منطقی و زیر قیمت انبار نبودن،
+//  اما در صورتی که زیر قیمت انبار بود، یعنی قیمت قدیمی میباشد، پس در این صورت
+//  با ۱۲٪ افزایش قیمت نسبت به قیمت انبار برای فروش بگذار.)»
+/** پیام ۵۲ — حالت عادی: فروش = ارزان‌ترین استعلام فعال فروشگاه − ۱٬۰۰۰ تومان */
+export const PRICE_RULE_MSG52 = 'SELL=MIN(STORES)−1000T (MSG52) · FLOOR: IF<WH → WH×1.12';
+/** پیام ۵۲ — حالت استعلام زیر قیمت انبار (قیمت قدیمی): فروش = قیمت انبار × ۱٫۱۲ */
+export const PRICE_RULE_MSG52_WH = 'SELL=WH×1.12 (MSG52 — استعلام زیر قیمت انبار = قیمت قدیمی)';
+
+/** محاسبهٔ پایهٔ فروش کالا — مشترک بین فهرست عمومی، استعلام و صفحهٔ پرداخت
  *  تا قیمت نمایشی و قیمت تسویه هرگز اختلاف نداشته باشند.
- *  کف قیمت = قیمت ثبت‌شدهٔ کالا (حاصل +۲۵٪ انباری پیام ۴۲) — هرگز کاهش نمی‌یابد؛
- *  مرجع بازار = refPrice تازهٔ ثبت‌شدهٔ کالا × (۱ + حاشیهٔ شفاف ۵–۸٪) — فقط برای افزایش.
- *  پارامتر policy فقط برای سازگاری امضا نگه داشته شده است؛ وابستگی فروشگاه حذف شده.
+ *
+ *  پیام ۵۲ (۱۴۰۵/۱۰/۱۰) — قاعدهٔ جدید مالک (مقدم بر قاعدهٔ پیام ۴۲):
+ *   ۱) استعلام از تمام فروشگاه‌های فعال همان کالا → فروش با ۱٬۰۰۰ تومان زیر ارزان‌ترین فروشنده
+ *      (تطابق منطقی = استعلام فعالِ همان کالا؛ مقایسه با قیمت انبار برای حذف قیمت‌های قدیمی)
+ *   ۲) اگر هدف زیر قیمت انبار بود یعنی استعلام قدیمی است → فروش = قیمت انبار × ۱٫۱۲
+ *   ۳) بدون استعلام فروشگاه → قاعدهٔ قبلی پیام ۴۲ (کف ثبت‌شده + مرجع تازه × (۱+حاشیه) فقط افزایش)
  *  marginPct اختیاری: اگر فراخوان از قبل تنظیمات را خوانده، پاس داده شود تا
  *  هر قلم یک خوانش دیتابیس جدید نکند (پیام ۴۲ب — سبک‌سازی لودر میز کالا). */
 export async function goodsSellBase(
-  p: { price: number; refPrice: number | null; priceDate?: string | null; priceRule?: string | null },
-  _policy: { sellBase: number | null; medianRef: number | null },
+  p: { price: number; refPrice: number | null; priceDate?: string | null; priceRule?: string | null; basePrice?: number | null },
+  _policy: { sellBase: number | null; medianRef: number | null; cheapestStore?: number | null; cheapestStoreName?: string | null; storeCount?: number },
   cutoffJalali: string,
   marginPctHint?: number
-): Promise<{ base: number; rule: string; marketRef: number | null; marginPct: number }> {
+): Promise<{ base: number; rule: string; marketRef: number | null; marginPct: number; undercut: boolean; storeCount: number; warehouseFloor: boolean }> {
   const fresh = isPriceFresh(p.priceDate, cutoffJalali);
   let marketRef: number | null = null;
   let marginPct = 6;
@@ -48,16 +61,30 @@ export async function goodsSellBase(
       );
     } catch { /* پیش‌فرض ۶٪ */ }
   }
-  // پیام ۴۲: مرجع = قیمت مرجع ثبت‌شدهٔ کالا — هیچ استعلام فروشگاهی در قیمت‌گذاری نقش ندارد
+
+  // ── پیام ۵۲: استعلام از تمام فروشگاه‌ها → ارزان‌ترین − ۱٬۰۰۰ تومان ──
+  const cheapest = _policy?.cheapestStore ?? null;
+  const wh = p.basePrice && p.basePrice > 0 ? p.basePrice : null;
+  if (cheapest != null && Number.isFinite(cheapest) && cheapest > 1000) {
+    const target = roundPrice(cheapest - 1000); // فروش با ۱٬۰۰۰ تومان زیر ارزان‌ترین فروشنده
+    if (wh == null || target >= wh) {
+      // زیر قیمت انبار نیست → فروش عادی با قاعدهٔ پیام ۵۲
+      return { base: Math.max(target, 1000), rule: PRICE_RULE_MSG52, marketRef: cheapest, marginPct: 0, undercut: true, storeCount: _policy?.storeCount ?? 0, warehouseFloor: false };
+    }
+    // زیر قیمت انبار بود یعنی قیمت قدیمی است → فروش با ۱۲٪ افزایش نسبت به قیمت انبار
+    return { base: roundPrice(wh * 1.12), rule: PRICE_RULE_MSG52_WH, marketRef: cheapest, marginPct: 12, undercut: true, storeCount: _policy?.storeCount ?? 0, warehouseFloor: true };
+  }
+
+  // ── پیام ۴۲ (مسیر بدون استعلام فروشگاه): مرجع = قیمت مرجع ثبت‌شدهٔ کالا ──
   if (fresh && p.refPrice && p.refPrice > 0) {
     marketRef = p.refPrice;
   }
   if (marketRef == null || marketRef <= 0) {
-    return { base: p.price, rule: p.priceRule || PRICE_RULE_MARKET_UNDERCUT, marketRef: null, marginPct };
+    return { base: p.price, rule: p.priceRule || PRICE_RULE_MARKET_UNDERCUT, marketRef: null, marginPct, undercut: false, storeCount: 0, warehouseFloor: false };
   }
   const target = roundPrice(marketRef * (1 + marginPct / 100));
   // گوه به بالا (پیام ۴۲): قیمت نمایشی هرگز زیر کف +۲۵٪ انباری (قیمت ثبت‌شده) نمی‌رود
-  return { base: Math.max(p.price, target), rule: PRICE_RULE_MARKET_UNDERCUT, marketRef, marginPct };
+  return { base: Math.max(p.price, target), rule: PRICE_RULE_MARKET_UNDERCUT, marketRef, marginPct, undercut: false, storeCount: 0, warehouseFloor: false };
 }
 
 /** گیت تازگی — قیمت فقط بعد از مرز شمسی تنظیم‌شده معتبر است (مقایسهٔ رشته‌ای ۱۴۰۵/۰۸/۱۰) */
@@ -147,8 +174,8 @@ export async function generateDailyReport(actor = 'SYSTEM'): Promise<{ reportId?
       })),
       { marginPct: marginReport }
     );
-    // پیام ۴۲: کف = قیمت ثبت‌شدهٔ +۲۵٪ انباری؛ مرجع بازار فقط برای افزایش
-    const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate }, policy, cutoff, marginReport);
+    // پیام ۵۲: کف انبار (basePrice) برای قاعدهٔ ارزان‌ترین فروشنده − ۱٬۰۰۰ تومان
+    const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate, basePrice: p.basePrice }, policy, cutoff, marginReport);
     const fresh = isPriceFresh(p.priceDate, cutoff);
     items.push({
       productId: p.id,
@@ -201,7 +228,18 @@ export async function applyDailyReport(reportId: string): Promise<number> {
   for (const it of items) {
     if (!it.fresh || it.listPrice <= 0 || it.listPrice === it.oldPrice) continue;
     const cur = await db.product.findUnique({ where: { id: it.productId }, select: { price: true } });
-    if (!cur || it.listPrice <= cur.price) continue;
+    if (!cur) continue;
+    // پیام ۵۲: قاعدهٔ جدید دوسویه است — قیمت فروش می‌تواند پایین‌تر هم بیاید
+    // (ارزان‌ترین فروشنده − ۱٬۰۰۰ تومان)؛ فقط گزارش‌های قدیمیِ قبل از پیام ۵۲
+    // همچنان فقط افزایشی اعمال می‌شوند (گوهٔ به بالای پیام ۴۲ حفظ شده باشد).
+    const isMsg52 = (it.rule || '').includes('MSG52');
+    if (it.listPrice > cur.price) {
+      // افزایش — همیشه قابل اعمال
+    } else if (it.listPrice < cur.price && isMsg52) {
+      // کاهش — فقط با قاعدهٔ پیام ۵۲
+    } else {
+      continue;
+    }
     await db.product.update({
       where: { id: it.productId },
       data: { price: roundPrice(it.listPrice), priceUpdatedAt: new Date(), priceStatus: 'ACTIVE' },

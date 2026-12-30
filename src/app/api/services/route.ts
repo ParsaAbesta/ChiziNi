@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { cachedJson, cacheHeaders } from '@/lib/edgeCache';
+import { weekFactorFor, hourFactorFor, SERVICE_MARKUP_PCT } from '@/lib/pricing';
+import { tehranDateKey } from '@/lib/jalali';
 
 export const dynamic = 'force-dynamic';
 
 /** فهرست خدمات نسخه‌ای — IRAN (v1) یا WORLD (v2.0) — همراه ریز جزئیات
  *  پیام ۳۰ (سرعت): کش درون-isolate + کش لبهٔ s-maxage/SWR + fallback lastGood
  *  پیام ۳۳ (۱۴۰۵/۱۰/۰۳): کش کوتاه‌تر شد (isolate ۶۰ ثانیه | لبه s-maxage=60/SWR=600) —
- *  در ممیزی‌های قیمت، مشتری نباید تا یک روز قیمت کهنه ببیند (SWR قبلی 86400 بود). */
+ *  در ممیزی‌های قیمت، مشتری نباید تا یک روز قیمت کهنه ببیند (SWR قبلی 86400 بود).
+ *  پیام ۵۲: priceToday هر خدمت (نرخ پایه × ضرایب امروز + افزودنی) — برای نمایش
+ *  «قیمت روز» روی خود دکمهٔ استعلام؛ همان فرمول /api/price-inquiry خدمت. */
 export async function GET(req: Request) {
   const edition = new URL(req.url).searchParams.get('edition') === 'WORLD' ? 'WORLD' : 'IRAN';
   try {
@@ -17,6 +21,13 @@ export async function GET(req: Request) {
         orderBy: { sortOrder: 'asc' },
         include: { details: { where: { active: true }, orderBy: { sortOrder: 'asc' } } },
       });
+      // ضرایب امروز — یک‌بار در سطح فراخوان (سبک‌سازی)
+      const now = new Date();
+      const weekF = weekFactorFor(now);
+      const hourF = hourFactorFor(now);
+      const dayRate = await db.dayRate.findUnique({ where: { date: tehranDateKey(now) } });
+      const dayF = Number.isFinite(dayRate?.multiplier ?? NaN) && (dayRate?.multiplier ?? 0) > 0 ? (dayRate!.multiplier as number) : 1;
+      const factors = weekF * hourF * dayF;
       return {
         edition,
         services: services.map((s) => ({
@@ -37,6 +48,8 @@ export async function GET(req: Request) {
           aiGenerated: s.aiGenerated,
           pendingReview: s.pendingReview,
           updatedAt: s.updatedAt, // تازگی قیمت/اطلاعات خدمت — درخواست مالک (گزارش تازگی قیمت‌ها)
+          // پیام ۵۲: قیمت روز خدمت — null برای خدمات کارشناسی/درصدی (مثل استعلام)
+          priceToday: s.isMisc || s.percentValue != null ? null : Math.round((s.baseRate * factors * (1 + SERVICE_MARKUP_PCT)) / 1000) * 1000,
           details: s.details.map((d) => ({ id: d.id, nameFa: d.nameFa, nameEn: d.nameEn, price: d.price, createdAt: d.createdAt })),
         })),
       };

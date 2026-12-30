@@ -98,7 +98,7 @@ export async function POST(req: Request) {
     })),
     { marginPct: marginOrder }
   );
-  const gsb = await goodsSellBase({ price: product.price, refPrice: product.refPrice, priceDate: product.priceDate }, policy, cutoff, marginOrder);
+  const gsb = await goodsSellBase({ price: product.price, refPrice: product.refPrice, priceDate: product.priceDate, basePrice: product.basePrice }, policy, cutoff, marginOrder); // پیام ۵۲: هم‌روال با فهرست عمومی
   const sellBase = gsb.base;
 
   // محاسبات صفحهٔ پرداخت — پلن ۲٫۱: قیمت فروش = میانهٔ مرجع + حاشیهٔ شفاف (همان sellBase)؛

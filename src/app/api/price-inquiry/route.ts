@@ -43,7 +43,7 @@ export async function GET(req: Request) {
         if (productKey) {
           const p = await db.product.findUnique({
             where: { key: productKey },
-            select: { key: true, nameFa: true, nameEn: true, price: true, refPrice: true, refSource: true, priceDate: true, priceRule: true, priceStatus: true, section: true, stock: true, active: true },
+            select: { id: true, key: true, nameFa: true, nameEn: true, price: true, refPrice: true, refSource: true, priceDate: true, priceRule: true, priceStatus: true, section: true, stock: true, active: true, basePrice: true },
           });
           if (!p || !p.active || p.priceStatus === 'FROZEN') {
             return { ok: false, kind: 'PRODUCT', message: 'این کالا در حال حاضر قابل استعلام نیست' };
@@ -52,7 +52,21 @@ export async function GET(req: Request) {
             Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
             parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
           );
-          const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate }, { sellBase: null, medianRef: null }, cutoff, marginPct);
+          // پیام ۵۲: استعلام از تمام فروشگاه‌ها → ارزان‌ترین فروشنده − ۱٬۰۰۰ تومان (کف: قیمت انبار × ۱٫۱۲)
+          const offerRows = await db.productOffer.findMany({
+            where: { productId: p.id, active: true },
+            select: { side: true, offeredPrice: true, storeName: true },
+          });
+          const storePrices = offerRows
+            .filter((o) => (o.side ?? 'STORE') === 'STORE' && o.offeredPrice > 0)
+            .map((o) => o.offeredPrice);
+          const cheapestStore = storePrices.length ? Math.min(...storePrices) : null;
+          const gsb = await goodsSellBase(
+            { price: p.price, refPrice: p.refPrice, priceDate: p.priceDate, basePrice: p.basePrice },
+            { sellBase: null, medianRef: null, cheapestStore, storeCount: storePrices.length },
+            cutoff,
+            marginPct,
+          );
           const fresh = isPriceFresh(p.priceDate, cutoff);
           return {
             ok: true,
@@ -67,6 +81,11 @@ export async function GET(req: Request) {
             // نام سایت مرجع حذف شد — فقط عبارت بی‌طرف (دستور مالک: نامی از ترب یا... ذکر نشود)
             refSource: p.refSource ? NEUTRAL_SOURCE : null,
             marginPct: gsb.marginPct,
+            // پیام ۵۲: شفافیت قاعدهٔ قیمت‌گذاری جدید
+            undercut: gsb.undercut,
+            warehouseFloor: gsb.warehouseFloor,
+            storeCount: gsb.storeCount,
+            warehousePrice: p.basePrice && p.basePrice > 0 ? p.basePrice : null,
             priceDate: p.priceDate,
             stampFa: formatJalali(new Date(), 'fa'),
             fresh,

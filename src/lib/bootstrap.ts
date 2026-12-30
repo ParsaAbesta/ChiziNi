@@ -626,6 +626,7 @@ export async function ensureBootstrap(): Promise<void> {
     }
     if (s.VERSION !== 'v1.7.2') await setSetting('VERSION', 'v1.7.2'); // پیام ۵۰دوم — تکمیل استعلام‌های انبار بدون موجودی
     if (s.VERSION !== 'v1.8.0') await setSetting('VERSION', 'v1.8.0'); // پیام ۵۱ — پرداخت فقط واقعی + پنل امنیت + اعلان پنل‌ها + رفع باگ‌های پروداکشن
+    if (s.VERSION !== 'v1.9.0') await setSetting('VERSION', 'v1.9.0'); // پیام ۵۲ — شعارها + بلوک معرف و دانلود پنل‌ها + مسیر /join + قاعدهٔ ارزان‌ترین فروشنده − ۱٬۰۰۰ تومان + قیمت روز روی استعلام + سئو
 
     done = true;
   } catch {

@@ -441,7 +441,7 @@ function ProductCard({ p, lang, onOrder }: { p: ProductLite; lang: 'fa' | 'en'; 
           </Button>
         </div>
         {/* پیام ۴۳ (۱۴۰۵/۱۰/۰۶): متن نوسان بازار + دکمهٔ استعلام کنار هر کالا — دستور مالک */}
-        <InquiryNoteButton productKey={p.key} />
+        <InquiryNoteButton productKey={p.key} priceToday={p.price} /> {/* پیام ۵۲: قیمت روز روی دکمهٔ استعلام */}
       </CardContent>
     </Card>
   );

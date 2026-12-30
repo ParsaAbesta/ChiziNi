@@ -110,7 +110,7 @@ export async function GET() {
           { marginPct }
         );
 
-        const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate }, policy, cutoff, marginPct);
+        const gsb = await goodsSellBase({ price: p.price, refPrice: p.refPrice, priceDate: p.priceDate, basePrice: p.basePrice }, policy, cutoff, marginPct); // پیام ۵۲: قاعدهٔ ارزان‌ترین فروشنده − ۱٬۰۰۰ تومان با کف انبار
         const sellBase = gsb.base;
         // پیام ۴۲: موجودی فقط از بروزترین استعلام انبار — بدون استعلام انبار موجودی صفر است
         // (عدد ثبت‌شدهٔ قدیمی کالا دیگر به نمایش عمومی نمی‌رود)

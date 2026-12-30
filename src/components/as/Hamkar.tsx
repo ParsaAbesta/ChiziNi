@@ -10,9 +10,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Loader2, LogOut, RefreshCw, Wallet, Users, MessageSquare, ClipboardList, Settings,
-  QrCode, Copy, Send, Bell, CheckCircle2, Lock, Eye, EyeOff,
+  QrCode, Copy, Send, Bell, CheckCircle2, Lock, Eye, EyeOff, UserPlus,
 } from 'lucide-react';
 import { money } from './util';
+import { nationalIdValid } from '@/lib/nationalId'; // پیام ۵۲: اعتبارسنجی کد ملی در ثبت همکار جدید
 import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import NotificationBell from './NotificationBell'; // پیام ۵۱: اعلان پنل همکار
 
@@ -71,7 +72,7 @@ function HamkarInner({ lang }: { lang: 'fa' | 'en' }) {
   const fa = lang === 'fa';
   const [me, setMe] = useState<Me | null>(null);
   const [checking, setChecking] = useState(true);
-  const [tab, setTab] = useState<'dash' | 'orders' | 'msgs' | 'wallet' | 'settings'>('dash');
+  const [tab, setTab] = useState<'dash' | 'orders' | 'msgs' | 'wallet' | 'recruit' | 'settings'>('dash');
 
   const loadMe = useCallback(() => {
     api<Me>('/api/partner/me').then(setMe).catch(() => setMe(null));
@@ -93,6 +94,7 @@ function HamkarInner({ lang }: { lang: 'fa' | 'en' }) {
     { id: 'orders', label: fa ? 'سفارش‌ها' : 'Orders', icon: ClipboardList, show: canOrders },
     { id: 'msgs', label: fa ? 'پیام‌ها' : 'Messages', icon: MessageSquare, show: true },
     { id: 'wallet', label: fa ? 'کیف پول' : 'Wallet', icon: Wallet, show: true },
+    { id: 'recruit', label: fa ? 'ثبت‌نام همکار جدید' : 'Register new partner', icon: UserPlus, show: true }, // پیام ۵۲
     { id: 'settings', label: fa ? 'تنظیمات' : 'Settings', icon: Settings, show: true },
   ];
 
@@ -128,6 +130,7 @@ function HamkarInner({ lang }: { lang: 'fa' | 'en' }) {
         {tab === 'orders' && canOrders && <OrdersTab fa={fa} />}
         {tab === 'msgs' && <MessagesTab fa={fa} onSent={loadMe} />}
         {tab === 'wallet' && <WalletTab me={me} fa={fa} refresh={loadMe} />}
+        {tab === 'recruit' && <RecruitTab fa={fa} />}
         {tab === 'settings' && <SettingsTab me={me} fa={fa} onLogout={() => setMe(null)} />}
       </div>
     </div>
@@ -135,6 +138,121 @@ function HamkarInner({ lang }: { lang: 'fa' | 'en' }) {
 }
 
 // ─── ورود ────────────────────────────────────────────────────────────────────
+// ─── پیام ۵۲: ثبت‌نام همکار جدید داخل پنل همکار ────────────────────────────
+// دستور مالک: «امکان ثبت نام همکار جدید در پنل همکار» — همان POST /api/join (kind=HAMKAR)
+// با الزامات پیام ۴۹ (کد ملی معتبر + احراز هویت هدا)؛ کد معرف جدید + QR همین‌جا صادر می‌شود.
+function RecruitTab({ fa }: { fa: boolean }) {
+  const [form, setForm] = useState({ fullName: '', mobile: '', nationalId: '', password: '', city: '', field: '', hedaTracking: '' });
+  const [hedaConfirmed, setHedaConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ code: string; link: string; qrUrl: string } | null>(null);
+
+  async function submit() {
+    setBusy(true);
+    try {
+      const d = await api<{ ok: boolean; code: string; link: string; qrUrl: string }>('/api/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'HAMKAR',
+          fullName: form.fullName.trim(),
+          mobile: form.mobile.trim(),
+          nationalId: form.nationalId.trim(),
+          password: form.password,
+          city: form.city.trim() || null,
+          field: form.field.trim() || null,
+          hedaTrackingCode: form.hedaTracking.trim(),
+          hedaConfirmed,
+        }),
+      });
+      setResult({ code: d.code, link: d.link, qrUrl: d.qrUrl });
+      toast.success(fa ? `همکار جدید ثبت شد — کد: ${d.code}` : `New partner registered — code: ${d.code}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const nidOk = /^\d{10}$/.test(form.nationalId) && nationalIdValid(form.nationalId);
+
+  if (result) {
+    return (
+      <Card className="mt-1">
+        <CardContent className="space-y-3 p-5 text-center">
+          <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600" />
+          <p className="text-sm font-bold">{fa ? 'ثبت‌نام همکار جدید کامل شد — کد معرف او:' : 'New partner registered — their referral code:'}</p>
+          <p className="mx-auto w-fit select-all rounded-xl bg-secondary/70 px-4 py-2 text-xl font-extrabold tracking-widest" dir="ltr">{result.code}</p>
+          <img src={result.qrUrl} alt="QR" width={120} height={120} className="mx-auto rounded-xl border bg-white p-2" />
+          <p className="break-all text-[11px] text-muted-foreground" dir="ltr">{result.link}</p>
+          <p className="mx-auto max-w-md text-xs leading-6 text-muted-foreground">
+            {fa ? 'رمز انتخابی را به همکار اعلام کنید؛ ورود پنل: /hamkar با شمارهٔ موبایل + رمز. همکار می‌تواند همین تب را برای جذب همکاران بعدی استفاده کند.' : 'Share the password with the new partner; panel login at /hamkar with mobile + password.'}
+          </p>
+          <Button size="sm" variant="outline" onClick={() => setResult(null)}>
+            {fa ? 'ثبت‌نام همکار بعدی' : 'Register another partner'}
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mt-1">
+      <CardContent className="space-y-3 p-4 sm:p-5">
+        <p className="text-sm font-extrabold">{fa ? 'ثبت‌نام همکار جدید' : 'Register new partner'}</p>
+        <p className="text-xs leading-5 text-muted-foreground">
+          {fa
+            ? 'مشخصات همکار جدید را وارد کنید؛ کد معرف HM-XXXXXX + QR + لینک اختصاصی فوراً صادر می‌شود. ثبت‌نام ملزم به احراز هویت سامانهٔ هدا (autpwa.ncr.ir) است.'
+            : 'Enter the new partner details; their HM-XXXXXX code + QR + link are issued instantly. Heda identity verification (autpwa.ncr.ir) is required.'}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label>{fa ? 'نام و نام خانوادگی *' : 'Full name *'}</Label>
+            <Input value={form.fullName} onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))} />
+          </div>
+          <div className="space-y-1">
+            <Label>{fa ? 'موبایل *' : 'Mobile *'}</Label>
+            <Input className="ltr-num text-start" dir="ltr" inputMode="tel" maxLength={11} placeholder="09xxxxxxxxx" value={form.mobile} onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value.replace(/\D/g, '') }))} />
+          </div>
+          <div className="space-y-1">
+            <Label>{fa ? 'کد ملی * (احراز هویت هدا)' : 'National ID * (Heda verification)'}</Label>
+            <Input className="ltr-num text-start" dir="ltr" inputMode="numeric" maxLength={10} value={form.nationalId} onChange={(e) => setForm((f) => ({ ...f, nationalId: e.target.value.replace(/\D/g, '') }))} />
+            {form.nationalId.length === 10 && !nidOk && <p className="text-[11px] font-semibold text-destructive">{fa ? 'کد ملی نامعتبر است' : 'Invalid national ID'}</p>}
+          </div>
+          <div className="space-y-1">
+            <Label>{fa ? 'رمز عبور پنل * (حداقل ۶)' : 'Panel password * (min 6)'}</Label>
+            <Input type="password" dir="ltr" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
+          </div>
+          <div className="space-y-1">
+            <Label>{fa ? 'شهر' : 'City'}</Label>
+            <Input value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
+          </div>
+          <div className="space-y-1">
+            <Label>{fa ? 'رشتهٔ تخصصی فنی' : 'Technical field'}</Label>
+            <Input value={form.field} onChange={(e) => setForm((f) => ({ ...f, field: e.target.value }))} />
+          </div>
+        </div>
+        <div className="space-y-1.5 rounded-xl border border-primary/40 bg-primary/5 p-3">
+          <Label>{fa ? 'کد پیگیری احراز هویت هدا *' : 'Heda verification tracking code *'}</Label>
+          <Input dir="ltr" className="ltr-num text-start" inputMode="numeric" maxLength={60} value={form.hedaTracking} onChange={(e) => setForm((f) => ({ ...f, hedaTracking: e.target.value.trim() }))} placeholder={fa ? 'کد پیگیری/رسید احراز هویت' : 'Verification tracking code'} />
+          <label className="flex cursor-pointer items-start gap-2 text-xs leading-5">
+            <input type="checkbox" checked={hedaConfirmed} onChange={(e) => setHedaConfirmed(e.target.checked)} className="mt-0.5" />
+            <span>{fa ? 'احراز هویت همکار در سامانهٔ هدا انجام شده و مشخصات با کارت ملی او مطابق است.' : 'The partner’s Heda verification is complete and details match their national ID.'}</span>
+          </label>
+        </div>
+        <Button
+          className="w-full gap-2 font-bold"
+          onClick={submit}
+          disabled={busy || form.fullName.trim().length < 3 || !/^09\d{9}$/.test(form.mobile) || form.password.length < 6 || !nidOk || form.hedaTracking.trim().length < 4 || !hedaConfirmed}
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+          {fa ? 'ثبت‌نام و صدور کد معرف' : 'Register & issue referral code'}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 function LoginScreen({ fa, onLogin }: { fa: boolean; onLogin: () => void }) {
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');

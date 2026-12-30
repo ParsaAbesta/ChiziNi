@@ -51,6 +51,9 @@ export interface OfferPolicy {
   freshestStockWarehouse: string | null;
   freshestStockAt: string | null;
   freshestAt: string | null; // ISO تازه‌ترین استعلام
+  // ── پیام ۵۲ (۱۴۰۵/۱۰/۱۰): استعلام از تمام فروشگاه‌ها → فروش با ۱٬۰۰۰ تومان زیر ارزان‌ترین ──
+  cheapestStore: number | null; // ارزان‌ترین استعلام فعال فروشگاه (مبنای قیمت‌گذاری پیام ۵۲)
+  cheapestStoreName: string | null; // نام همان فروشگاه (برای شفافیت در پنل ادمین)
 }
 
 const asTs = (v: Date | string): number => new Date(v).getTime();
@@ -93,7 +96,7 @@ export async function computeOfferPolicy(
     medianRef: null, sellBase: null, sellBaseStore: null, marginPct,
     storePrices: [], buyTarget: null, buyTargetStore: null, margin: null,
     warehousePrices: [], freshestStock: null, freshestStockWarehouse: null, freshestStockAt: null,
-    freshestAt: null,
+    freshestAt: null, cheapestStore: null, cheapestStoreName: null,
   };
 
   // ── فروش (پلن ۲٫۱): بروزترین استعلام هر فروشگاه → میانهٔ قیمت‌های معتبر × (۱ + حاشیه) ──
@@ -106,6 +109,9 @@ export async function computeOfferPolicy(
     shamsi: (o as { shamsi?: string }).shamsi,
   }));
   storePrices.sort((a, b) => a.price - b.price);
+  // پیام ۵۲: ارزان‌ترین استعلام فعال فروشگاه — مبنای قیمت‌گذاری جدید
+  const cheapestStore = storePrices.length ? storePrices[0].price : null;
+  const cheapestStoreName = storePrices.length ? storePrices[0].name : null;
   const medianRef = medianOf(stores.map((o) => o.offeredPrice));
   const sellBase = medianRef != null ? Math.max(1000, Math.round((medianRef * (1 + marginPct / 100)) / 1000) * 1000) : null;
   const sellBaseStore = medianRef != null ? `میانهٔ ${stores.length} فروشگاه معتبر` : null;
@@ -166,5 +172,7 @@ export async function computeOfferPolicy(
     warehousePrices,
     freshestStock, freshestStockWarehouse, freshestStockAt,
     freshestAt,
+    cheapestStore,
+    cheapestStoreName,
   };
 }

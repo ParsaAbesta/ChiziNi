@@ -4,10 +4,17 @@ export type Lang = 'fa' | 'en';
 export const DICT = {
   brand: { fa: 'چیزی‌نی', en: 'ChiziNi' },
   tagline: { fa: 'بازارگاه خدمات و کالای چیزی‌نی — هر خدمتی، از راه دور یا در محل شما', en: 'ChiziNi services & goods marketplace — any service, remote or on-site' },
-  // ─── شعارهای رسمی برند چیزی‌نی v1.0 ───
-  slogan: { fa: 'هرچی واسه شما مسئله‌است...، واس ما چیزی‌نی.', en: 'Whatever is a problem for you, is nothing to us.' },
-  installEarn: { fa: 'چیزی‌نی را نصب و کسب‌درآمد کنید', en: 'Install ChiziNi and earn income' },
+  // ─── شعارهای رسمی برند چیزی‌نی — اصلاح پیام ۵۲ ───
+  slogan: { fa: 'هرچی برای شما مسئله‌است، واس ما چیزی‌نی.', en: 'Whatever is a problem for you, is nothing to us.' },
+  // دکمهٔ بارکد صفحهٔ اصلی — متن دقیق مالک (پیام ۵۲)
+  installEarn: { fa: 'با معرفی ChiziNi بصورت باورنکردنی کسب درآمد کنید', en: 'Earn unbelievable income by introducing ChiziNi' },
   installEarnSub: { fa: 'با هر سفارش معرفی‌شده، پورسانت و پاداش دوره‌ای می‌گیرید — نصب فقط چند ثانیه طول می‌کشد.', en: 'Earn commission and periodic bonuses for every referred order — installing takes only seconds.' },
+  // پیام ۵۲: بلوک معرف در صفحهٔ لینک و بارکد — متن دقیق مالک
+  moarefEarnTitle: { fa: 'کسب درآمد با معرفی چیزی‌نی', en: 'Earn by introducing ChiziNi' },
+  moarefEarnNote: { fa: 'برای کسب درآمد بعنوان معرف، باید ثبت نام نموده و پنل معرف را جهت فعالیت و دریافت اعلانها نصب نمایید.', en: 'To earn income as a referrer, you must sign up and install the referrer panel to start your activity and receive notifications.' },
+  moarefEarnCta: { fa: 'ثبت‌نام معرف و ساخت لینک معرف', en: 'Sign up as referrer & build your link' },
+  moarefPanelDl: { fa: 'دانلود پنل معرف', en: 'Download referrer panel' },
+  hamkarPanelDl: { fa: 'دانلود پنل همکار', en: 'Download partner panel' },
   navServices: { fa: 'خدمات', en: 'Services' },
   // ─── ChiziNi Order (سفارش‌گیر SG) v0.3 ───
   navSg: { fa: 'ChiziNi Order', en: 'ChiziNi Order' },
@@ -23,7 +30,7 @@ export const DICT = {
   navAdmin: { fa: 'ادمین چیزی‌نی', en: 'Admin' },
   support: { fa: 'پشتیبانی', en: 'Support' },
   theme: { fa: 'شب/روز', en: 'Theme' },
-  heroTitle: { fa: 'هر خدمتی که نیاز دارید، یک تماس دورتر', en: 'Any service you need, one call away' },
+  heroTitle: { fa: 'با هر خدمتی که نیاز است، تنها یک کلیک فاصله دارید.', en: 'Whatever service you need, is just one click away.' },
   heroSub: { fa: 'از تعمیر کامپیوتر و دوربین مداربسته تا طراحی اپلیکیشن — سفارش دهید، قیمت شفاف بگیرید، امن پرداخت کنید و تا لحظهٔ انجام پیگیری کنید.', en: 'From computer repair and CCTV to app development — order, get transparent pricing, pay securely, and follow every step.' },
   heroBadge1: { fa: 'پرداخت امن شاپرک/شتاب', en: 'Secure Shaparak/Shetab payment' },
   heroBadge2: { fa: 'قیمت‌گذاری پویا و شفاف', en: 'Dynamic transparent pricing' },
@@ -495,6 +502,7 @@ export const DICT = {
   // ─── پیام ۴۳ (۱۴۰۵/۱۰/۰۶): استعلام قیمت روز — کنار هر کالا و خدمت ───
   inquiryNote: { fa: 'بدلیل نوسانات بازار، قیمت‌ها بروز نمی‌باشند؛ بوسیلهٔ دکمهٔ استعلام می‌توانید از قیمت‌های روز مطلع شوید.', en: 'Due to market fluctuations, listed prices may not be up to date — use the inquiry button to get today’s price.' },
   inquiryBtn: { fa: 'استعلام', en: 'Inquiry' },
+  inquiryBtnToday: { fa: 'قیمت روز', en: 'Today’s price' }, // پیام ۵۲: قیمت روز روی دکمهٔ استعلام
   inquiryTitle: { fa: 'استعلام قیمت روز', en: 'Today’s price inquiry' },
   inquiryGoodsToday: { fa: 'قیمت روز این کالا', en: 'Today’s price for this item' },
   inquiryServiceToday: { fa: 'برآورد اجرای امروز', en: 'Estimated today’s rate' },

@@ -78,7 +78,7 @@ export default async function PayResultPage({
           </Link>
         </div>
         <p className="mt-4 text-center text-[10px] text-white/40">
-          هرچی واسه شما مسئله‌است…، واس ما چیزی‌نی — www.chizini.ir
+          هرچی برای شما مسئله‌است، واس ما چیزی‌نی — www.chizini.ir
         </p>
       </div>
     </div>

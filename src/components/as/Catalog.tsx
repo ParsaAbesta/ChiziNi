@@ -538,7 +538,7 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
         )}
 
         {/* پیام ۴۳ (۱۴۰۵/۱۰/۰۶): متن نوسان بازار + دکمهٔ استعلام کنار هر خدمت — دستور مالک */}
-        <InquiryNoteButton serviceKey={s.key} />
+        <InquiryNoteButton serviceKey={s.key} priceToday={s.priceToday ?? null} /> {/* پیام ۵۲: قیمت روز روی دکمهٔ استعلام */}
 
         <div className="mt-auto flex items-center justify-between gap-2">
           <div>

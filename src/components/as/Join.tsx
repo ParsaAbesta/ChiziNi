@@ -17,10 +17,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Loader2, HandHeart, BadgeCheck, Send, Users, QrCode, Copy, Sparkles, Wallet, ShieldCheck, ExternalLink } from 'lucide-react';
+import { Loader2, HandHeart, BadgeCheck, Send, Users, QrCode, Copy, Sparkles, Wallet, ShieldCheck, ExternalLink, Download, MonitorDown } from 'lucide-react';
 import { useAs } from './store';
 import { t } from './i18n';
 import { nationalIdValid, HEDA_URL } from '@/lib/nationalId';
+import { APK_HAMKAR, WIN_HAMKAR } from './GetApp'; // پیام ۵۲: دانلود پنل معرف/همکار
 import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 
 const REF_KEY = 'chizini-ref';
@@ -258,6 +259,21 @@ function TechJoin({ isFa, lang }: { isFa: boolean; lang: 'fa' | 'en' }) {
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               {t('joinSubmit', lang)}
             </Button>
+            {/* پیام ۵۲: دانلود پنل همکار در صفحهٔ جذب همکار */}
+            <div className="flex flex-wrap gap-2">
+              <a href={APK_HAMKAR} download>
+                <Button size="sm" variant="outline" className="gap-1.5">
+                  <Download className="h-3.5 w-3.5" />
+                  {t('hamkarPanelDl', lang)} — APK
+                </Button>
+              </a>
+              <a href={WIN_HAMKAR} download>
+                <Button size="sm" variant="ghost" className="gap-1.5">
+                  <MonitorDown className="h-3.5 w-3.5" />
+                  {t('hamkarPanelDl', lang)} — Windows
+                </Button>
+              </a>
+            </div>
           </div>
         )}
       </CardContent>
@@ -315,32 +331,54 @@ function PartnerJoin({ isFa }: { isFa: boolean }) {
   }
 
   if (result) {
-    return (
-      <Card className="mt-4 border-primary/60">
-        <CardContent className="space-y-3 p-5 text-center">
-          <BadgeCheck className="mx-auto h-10 w-10 text-primary" />
-          <p className="text-sm font-bold">{isFa ? 'ثبت‌نام کامل شد — کد معرف اختصاصی شما:' : 'Signup complete — your referral code:'}</p>
-          <p className="mx-auto w-fit select-all rounded-xl bg-secondary/70 px-4 py-2 text-xl font-extrabold tracking-widest" dir="ltr">{result.code}</p>
-          <img src={result.qrUrl} alt="QR" width={140} height={140} className="mx-auto rounded-xl border bg-white p-2" />
-          <p className="break-all text-[11px] text-muted-foreground" dir="ltr">{result.link}</p>
-          <p className="mx-auto max-w-md text-xs leading-6 text-muted-foreground">{result.rules}</p>
-          <div className="flex justify-center gap-2">
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={async () => { await navigator.clipboard.writeText(result.link).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
-              <Copy className="h-3.5 w-3.5" /> {copied ? (isFa ? 'کپی شد!' : 'Copied') : (isFa ? 'کپی لینک' : 'Copy link')}
+  return (
+    <Card className="mt-4 border-primary/60">
+      <CardContent className="space-y-3 p-5 text-center">
+        <BadgeCheck className="mx-auto h-10 w-10 text-primary" />
+        <p className="text-sm font-bold">{isFa ? 'ثبت‌نام کامل شد — کد معرف اختصاصی شما:' : 'Signup complete — your referral code:'}</p>
+        <p className="mx-auto w-fit select-all rounded-xl bg-secondary/70 px-4 py-2 text-xl font-extrabold tracking-widest" dir="ltr">{result.code}</p>
+        <img src={result.qrUrl} alt="QR" width={140} height={140} className="mx-auto rounded-xl border bg-white p-2" />
+        <p className="break-all text-[11px] text-muted-foreground" dir="ltr">{result.link}</p>
+        <p className="mx-auto max-w-md text-xs leading-6 text-muted-foreground">{result.rules}</p>
+        {/* پیام ۵۲: متن مالک روی صفحهٔ لینک و بارکد + دانلود پنل معرف */}
+        <p className="mx-auto max-w-md rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 p-3 text-xs font-bold leading-6 text-[#7C3AED] dark:text-[#C4B5FD]">
+          {t('moarefEarnNote', isFa ? 'fa' : 'en')}
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <a href={APK_HAMKAR} download>
+            <Button size="sm" className="gap-1.5 border-0 bg-[#7C3AED] font-bold text-white hover:bg-[#6D28D9]">
+              <Download className="h-3.5 w-3.5" />
+              {t('moarefPanelDl', isFa ? 'fa' : 'en')} — APK
             </Button>
-            <Button size="sm" className="gap-1.5" onClick={() => { window.location.href = '/hamkar'; }}>
-              <QrCode className="h-3.5 w-3.5" /> {isFa ? 'ورود به پنل همکار' : 'Open partner panel'}
+          </a>
+          <a href={WIN_HAMKAR} download>
+            <Button size="sm" variant="outline" className="gap-1.5">
+              <MonitorDown className="h-3.5 w-3.5" />
+              {t('moarefPanelDl', isFa ? 'fa' : 'en')} — Windows
             </Button>
-          </div>
-          <p className="text-[11px] text-muted-foreground/80">{isFa ? 'رمز انتخابی + کد معرف را نگه دارید؛ ورود پنل: /hamkar' : 'Keep your password + code; panel login at /hamkar'}</p>
-        </CardContent>
-      </Card>
-    );
+          </a>
+        </div>
+        <div className="flex justify-center gap-2">
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={async () => { await navigator.clipboard.writeText(result.link).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+            <Copy className="h-3.5 w-3.5" /> {copied ? (isFa ? 'کپی شد!' : 'Copied') : (isFa ? 'کپی لینک' : 'Copy link')}
+          </Button>
+          <Button size="sm" className="gap-1.5" onClick={() => { window.location.href = '/hamkar'; }}>
+            <QrCode className="h-3.5 w-3.5" /> {isFa ? 'ورود به پنل همکار' : 'Open partner panel'}
+          </Button>
+        </div>
+        <p className="text-[11px] text-muted-foreground/80">{isFa ? 'رمز انتخابی + کد معرف را نگه دارید؛ ورود پنل: /hamkar' : 'Keep your password + code; panel login at /hamkar'}</p>
+      </CardContent>
+    </Card>
+  );
   }
 
   return (
     <Card className="mt-4">
       <CardContent className="space-y-4 p-4 sm:p-6">
+        {/* پیام ۵۲: متن مالک — بالای فرم ثبت‌نام معرف/همکار */}
+        <p className="rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 p-3 text-xs font-bold leading-6 text-[#7C3AED] dark:text-[#C4B5FD]">
+          {t('moarefEarnNote', isFa ? 'fa' : 'en')}
+        </p>
         <div className="flex gap-2">
           <Button size="sm" variant={kind === 'MOAREF' ? 'default' : 'outline'} onClick={() => setKind('MOAREF')}>{isFa ? 'معرف (بازاریابی)' : 'Referrer'}</Button>
           <Button size="sm" variant={kind === 'HAMKAR' ? 'default' : 'outline'} onClick={() => setKind('HAMKAR')}>{isFa ? 'همکار (فنی+بازاریابی)' : 'Partner'}</Button>

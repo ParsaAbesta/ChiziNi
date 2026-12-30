@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore, useCallback } from 'react';
-import { Copy, Check, Share2, Smartphone, QrCode, Download, Loader2, Apple, Monitor, MonitorDown, Sparkles, Users } from 'lucide-react';
+import { Copy, Check, Share2, Smartphone, QrCode, Download, Loader2, Apple, Monitor, MonitorDown, Sparkles, Users, Wallet } from 'lucide-react';
 import { useAs } from './store';
 import { t } from './i18n';
 import { Button } from '@/components/ui/button';
@@ -20,16 +20,17 @@ function useAppUrl(): string {
 // ─── پیام ۲۲: نصب اپلیکیشن (Android / iOS / Windows) ──────────
 // بسته‌ها در GitHub Releases منتشر می‌شوند؛ لینکِ releases/latest همیشه
 // آخرین نسخه را می‌دهد. نصب اصلی روی هر سه پلتفرم همان PWA رسمی است.
-const RELEASES = 'https://github.com/parsaabesta/ChiziNi/releases';
-const VER = 'v1.4.5'; // v1.4.5 — شماره‌گذاری پنل‌ها: P1 مشتری ایران | P2 مشتری جهانی | P4 همکار (P3 مدیریت فقط در بستهٔ تحویلی مالک — پیام ۵۱: P5 تست درگاه حذف شد)
+export const RELEASES = 'https://github.com/parsaabesta/ChiziNi/releases';
+const VER = 'v1.4.5'; // v1.4.5 — شماره‌گذاری پنل‌ها: P1 مشتری ایران | P2 مشتری جهانی | P4 همکار/معرف (P3 مدیریت فقط در بستهٔ تحویلی مالک — پیام ۵۱: P5 تست درگاه حذف شد)
 const APK_IR = `${RELEASES}/latest/download/ChiziNi-P1-Customer-IR-${VER}.apk`;
 const APK_WORLD = `${RELEASES}/latest/download/ChiziNi-P2-Customer-World-${VER}.apk`;
 const WIN_PKG = `${RELEASES}/latest/download/ChiziNi-P1-Customer-Windows-x64-${VER}.zip`;
 // پنل همکار و معرف (ChiziNiHamkar) — پنل ۴ — v1.4.5
 // (پیام ۳۰ — ۱۴۰۵/۰۹/۲۹: به درخواست جدید مالک، APK تست درگاه دوباره به بخش دانلود اضافه شد؛
 //  APK پنل ادمین همچنان حذف است — ورود ادمین فقط از مسیر مستقیم /admin)
-const APK_HAMKAR = `${RELEASES}/latest/download/ChiziNi-P4-Hamkar-${VER}.apk`;
-const WIN_HAMKAR = `${RELEASES}/latest/download/ChiziNi-P4-Hamkar-Windows-x64-${VER}.zip`;
+// پیام ۵۲: export — لینک‌های دانلود پنل معرف/همکار در صفحهٔ ساخت لینک معرف (Join) هم استفاده می‌شوند
+export const APK_HAMKAR = `${RELEASES}/latest/download/ChiziNi-P4-Hamkar-${VER}.apk`;
+export const WIN_HAMKAR = `${RELEASES}/latest/download/ChiziNi-P4-Hamkar-Windows-x64-${VER}.zip`;
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -124,13 +125,41 @@ export function GetAppContent({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className={compact ? 'flex flex-col items-center gap-4 sm:flex-row sm:items-center' : 'flex flex-col items-center gap-5'}>
-      {/* بنر شعار برند — «چیزی‌نی را نصب و کسب‌درآمد کنید» (v1.0) */}
+      {/* بنر شعار برند — «با معرفی ChiziNi بصورت باورنکردنی کسب درآمد کنید» (پیام ۵۲) */}
       <div className="w-full rounded-2xl brand-tricolor-bg p-3.5 text-center text-primary-foreground shadow-sm">
         <p className="flex items-center justify-center gap-2 text-sm font-extrabold sm:text-base">
           <Sparkles className="h-4 w-4 text-[#FDBA74]" />
           {t('installEarn', lang)}
         </p>
         {!compact && <p className="mt-1 text-[11px] leading-5 text-white/80 sm:text-xs">{t('installEarnSub', lang)}</p>}
+      </div>
+      {/* پیام ۵۲: بلوک معرف در صفحهٔ لینک و بارکد — ثبت‌نام معرف → ساخت لینک معرف + دانلود پنل معرف */}
+      <div className="w-full rounded-2xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 p-4">
+        <p className="flex items-center gap-2 text-sm font-extrabold text-[#7C3AED] dark:text-[#C4B5FD]">
+          <Wallet className="h-4 w-4 shrink-0" />
+          {t('moarefEarnTitle', lang)}
+        </p>
+        <p className="mt-1.5 text-xs font-semibold leading-6 text-foreground">{t('moarefEarnNote', lang)}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <a href="/join">
+            <Button size="sm" className="gap-1.5 border-0 bg-[#7C3AED] font-extrabold text-white shadow-md hover:bg-[#6D28D9]">
+              <Users className="h-4 w-4" />
+              {t('moarefEarnCta', lang)}
+            </Button>
+          </a>
+          <a href={APK_HAMKAR} download>
+            <Button size="sm" variant="outline" className="gap-1.5 border-[#7C3AED]/40 text-[#7C3AED] hover:bg-[#7C3AED]/10 dark:text-[#C4B5FD]">
+              <Download className="h-3.5 w-3.5" />
+              APK {t('moarefPanelDl', lang)}
+            </Button>
+          </a>
+          <a href={WIN_HAMKAR} download>
+            <Button size="sm" variant="ghost" className="gap-1.5 text-[#7C3AED] hover:bg-[#7C3AED]/10 dark:text-[#C4B5FD]">
+              <MonitorDown className="h-3.5 w-3.5" />
+              Windows {t('moarefPanelDl', lang)}
+            </Button>
+          </a>
+        </div>
       </div>
       {/* QR */}
       <div className="flex flex-col items-center gap-2 shrink-0">

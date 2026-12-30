@@ -31,19 +31,31 @@ interface InquiryResult {
   markupPct?: number;
   stampFa?: string;
   disclaimer?: string;
+  // پیام ۵۲: شفافیت قاعدهٔ قیمت‌گذاری جدید
+  undercut?: boolean;
+  warehouseFloor?: boolean;
+  storeCount?: number;
+  warehousePrice?: number | null;
+  rule?: string;
 }
 
-/** ردیف متن نوسان بازار + دکمهٔ استعلام — کنار هر کالا و خدمت (دستور مالک) */
-export function InquiryNoteButton({ productKey, serviceKey }: { productKey?: string; serviceKey?: string }) {
+/** ردیف متن نوسان بازار + دکمهٔ استعلام — کنار هر کالا و خدمت (دستور مالک)
+ *  پیام ۵۲: قیمت روز هم روی خود دکمهٔ استعلام نمایش داده می‌شود. */
+export function InquiryNoteButton({ productKey, serviceKey, priceToday }: { productKey?: string; serviceKey?: string; priceToday?: number | null }) {
   const { lang } = useAs();
   const [open, setOpen] = useState(false);
   return (
     <>
       <div className="flex items-start gap-2">
         <p className="flex-1 text-[10px] leading-4 text-muted-foreground">{t('inquiryNote', lang)}</p>
-        <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1 px-2 text-[11px] font-bold" onClick={() => setOpen(true)}>
+        <Button size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 px-2.5 text-[11px] font-bold" onClick={() => setOpen(true)}>
           <SearchCheck className="h-3.5 w-3.5" />
           {t('inquiryBtn', lang)}
+          {priceToday != null && priceToday > 0 && (
+            <span className="border-s border-primary/30 ps-1.5 text-[10px] font-extrabold text-primary">
+              {t('inquiryBtnToday', lang)}: <span className="ltr-num" dir="ltr">{money(priceToday, lang)}</span>
+            </span>
+          )}
         </Button>
       </div>
       {open && <InquiryDialog productKey={productKey} serviceKey={serviceKey} onClose={() => setOpen(false)} />}
@@ -116,6 +128,25 @@ function InquiryDialog({ productKey, serviceKey, onClose }: { productKey?: strin
                   <p className="flex items-center justify-between text-xs text-muted-foreground">
                     <span className="flex items-center gap-1"><TrendingUp className="h-3.5 w-3.5" />{t('inquiryRef', lang)}</span>
                     <span className="ltr-num" dir="ltr">{money(data.marketRefPrice, lang)}{cur}{data.marginPct ? ` (+${faDigits(String(Math.round(data.marginPct)))}٪)` : ''}</span>
+                  </p>
+                )}
+                {/* پیام ۵۲: شفافیت قاعدهٔ ارزان‌ترین فروشنده − ۱٬۰۰۰ تومان / انبار +۱۲٪ */}
+                {data.undercut && !data.warehouseFloor && (
+                  <p className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span>{data.storeCount ? `استعلام از ${faDigits(String(data.storeCount))} فروشنده` : 'استعلام روز بازار'}</span>
+                    <span>۱٬۰۰۰ تومان زیر ارزان‌ترین فروشنده</span>
+                  </p>
+                )}
+                {data.undercut && data.warehouseFloor && (
+                  <p className="flex items-center justify-between rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                    <span>استعلام زیر قیمت انبار — قیمت قدیمی</span>
+                    <span>فروش: قیمت انبار +۱۲٪</span>
+                  </p>
+                )}
+                {data.warehousePrice != null && data.warehousePrice > 0 && (
+                  <p className="flex items-center justify-between text-[10px] text-muted-foreground/80">
+                    <span>{fa ? 'قیمت انبار' : 'Warehouse price'}</span>
+                    <span className="ltr-num" dir="ltr">{money(data.warehousePrice, lang)}{cur}</span>
                   </p>
                 )}
                 {data.refSource && <p className="text-[10px] leading-4 text-muted-foreground/80">{data.refSource}</p>}

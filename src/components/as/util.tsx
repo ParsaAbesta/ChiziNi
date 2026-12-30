@@ -144,6 +144,7 @@ export interface ServiceLite {
   currency?: 'IRT' | 'USD';
   aiGenerated?: boolean;
   details?: ServiceDetailLite[];
+  priceToday?: number | null; // پیام ۵۲: قیمت روز خدمت — روی دکمهٔ استعلام نمایش داده می‌شود
 }
 
 // ─── قالب‌بندی اعداد ────────────────────────────────────────
