@@ -8,7 +8,9 @@
 //     که استعلام انبار فعال ندارد، یک استعلام WAREHOUSE با همان قیمت ثبت‌شدهٔ
 //     (برگرفته از ممیزی‌های واقعی ۱۴۰۵/۱۰/۰۱–۰۵) با مهر ۱۴۰۵/۱۰/۰۶ ثبت می‌شود.
 //     هیچ عدد جدیدی ساخته نمی‌شود — فقط قیمت انبار واقعیِ ثبت‌شدهٔ هر کالا.
-//  ۳) VERSION → v1.6.1
+//  ۳) VERSION ← حذف شد (پیام ۵۷): این سطر در «هر دیپلوی» نسخهٔ دیتابیس را به v1.6.1
+//     (نسخهٔ پیام ۴۳) برمی‌گرداند و علامت نسخهٔ فوتر را تقلبی می‌کند؛ از پیام ۳۳ به بعد
+//     تنها مرجع نسخه، بوت‌استراپ داخل برنامه است — سید نباید در نسخه دست بزند.
 // ایدمپوتنت: شبکهٔ تأمین با upsert؛ تکمیل موجودی با پرچم یک‌بارمصرف SUPPLY_MSG43_14051006.
 import { PrismaClient } from '@prisma/client';
 
@@ -112,9 +114,8 @@ async function main() {
     console.log(`[msg43] inventory fill: ${filled} warehouse offers created | ${skipped} already had fresh offers | ${noBase} without recorded base (left as سفارشی)`);
   }
 
-  // ─── ۳) VERSION v1.6.1 ───
-  await p.setting.upsert({ where: { key: 'VERSION' }, update: { value: 'v1.6.1' }, create: { key: 'VERSION', value: 'v1.6.1' } });
-  console.log('[msg43] VERSION = v1.6.1');
+  // ─── ۳) VERSION — از پیام ۵۷ دیگر اینجا نوشته نمی‌شود ───
+  // قبلاً: upsert VERSION = v1.6.1 — عامل بازگشتِ نسخهٔ فوتر به عقب در هر دیپلوی بود.
 
   await p.$disconnect();
 }
