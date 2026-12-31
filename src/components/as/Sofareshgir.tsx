@@ -302,7 +302,7 @@ export default function Sofareshgir({ embedded = false, standalone = false }: { 
               <span className="ms-2 text-base font-bold">{L('سفارش‌گیر چیزینی', 'سفارش‌گیر چیزینی')}</span>
             </h1>
             <p className="text-xs text-muted-foreground">
-              {L('ثبت سفارش خدمات، ریزخدمات، کالا و هماهنگی‌ها — فاکتور مشتری روی سرور چیزینی + ایمیل + پنل‌های مدیر/ادمین', 'Register services, sub-services, goods and coordination orders — invoice on the ChiziNi server + email + manager/admin panels')}
+              {L('ثبت سفارش خدمات، کالا و هماهنگی‌ها — فاکتور مشتری روی سرور چیزینی + ایمیل + پنل‌های مدیر/ادمین', 'Register services, goods and coordination orders — invoice on the ChiziNi server + email + manager/admin panels')}
             </p>
           </div>
           <div className="ms-auto self-start"><SectionHelp view="sg" /></div>
@@ -337,7 +337,7 @@ export default function Sofareshgir({ embedded = false, standalone = false }: { 
       <div className="mb-5 flex items-center gap-1.5 text-xs">
         {[
           { n: 1, t: L('خدمت', 'Service') },
-          { n: 2, t: L('ریزخدمات', 'Sub-services') },
+          { n: 2, t: L('خدمات', 'Services') }, // پیام ۵۵: «ریز خدمات را خدمات نامگذاری کن»
           { n: 3, t: L('تماس', 'Contact') },
           { n: 4, t: L('ثبت', 'Submit') },
         ].map((s, i) => (
@@ -411,7 +411,7 @@ export default function Sofareshgir({ embedded = false, standalone = false }: { 
         </>
       ) : null}
 
-      {/* ── مرحله ۲: ریزخدمات خدمت انتخابی */}
+      {/* ── مرحله ۲: خدماتِ خدمت انتخابی (نام تازهٔ ریزخدمات — پیام ۵۵) */}
       {step === 2 && svc ? (
         <>
           <div className="mb-3 flex items-center gap-3">

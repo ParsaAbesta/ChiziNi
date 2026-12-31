@@ -94,7 +94,7 @@ function rulesAnswer(q: string, st: Record<string, unknown>): string {
   }
   if (has('تأیید', 'تایید', 'درخواست', 'صف', 'مانده', 'منتظر')) {
     out.push('📥 صف‌های در انتظار:');
-    if (n('pendingDetailRequests')) out.push(`• ریز جزئیات پیشنهادی مشتریان: ${n('pendingDetailRequests')}`);
+    if (n('pendingDetailRequests')) out.push(`• خدمات پیشنهادی مشتریان: ${n('pendingDetailRequests')}`);
     if (n('pendingPriceChangeRequests')) out.push(`• اصلاح قیمت کارشناس: ${n('pendingPriceChangeRequests')}`);
     if (n('pendingProposals')) out.push(`• پیشنهاد قیمت کالا: ${n('pendingProposals')}`);
     if (n('pendingDailyReports')) out.push(`• گزارش روزانهٔ قیمت: ${n('pendingDailyReports')}`);

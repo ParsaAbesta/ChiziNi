@@ -51,7 +51,7 @@ export async function POST(req: Request) {
   const byKey = new Map(subRows.map((s) => [s.key, s]));
   const missing = keys.filter((k) => !byKey.has(k));
   if (missing.length) {
-    return NextResponse.json({ error: 'SUB_NOT_FOUND', message: 'برخی ریزخدمات انتخابی یافت نشد یا غیرفعال است — سبد را بازبینی کنید' }, { status: 400 });
+    return NextResponse.json({ error: 'SUB_NOT_FOUND', message: 'برخی خدمات انتخابی یافت نشد یا غیرفعال است — سبد را بازبینی کنید' }, { status: 400 });
   }
 
   const items = d.items.map((i) => {

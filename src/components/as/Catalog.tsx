@@ -57,9 +57,10 @@ function priceLabel(s: ServiceLite, lang: Lang): string {
 /** مرتب‌سازی الفبایی فارسی — Collator فارسی (مقاوم به ي/ی و ك/ك و ه/ة) */
 const FA_COLLATOR = new Intl.Collator('fa', { sensitivity: 'base', numeric: true });
 
-// ─── گرید دسته‌ها به سبک گرید خدمات (پیام ۳۳) — انواع خدمات با آیکون و شمارنده ───
+// ─── گرید دسته‌ها به سبک گرید خدمات (پیام ۳۳) — پیام ۵۵: بدون شمارنده و بدون قیمت (دستور مالک) ───
 const CATEGORY_ICONS: Record<string, typeof Home> = {
   'دیجیتال': Laptop,
+  'خدمات کامپیوتری': Laptop,
   'موبایل و تبلت': Smartphone,
   'خانه': Home,
   'تاسیسات': Wrench,
@@ -78,8 +79,9 @@ const CATEGORY_ICONS: Record<string, typeof Home> = {
 };
 function catIcon(c?: string | null) {
   if (c && CATEGORY_ICONS[c]) return CATEGORY_ICONS[c];
-  // پیام ۴۷: تطابق مرتب‌سنجی‌ای با نام دسته — هر ۱۶ دستهٔ واقعی میز خدمات آیکون اختصاصی می‌گیرند
+  // پیام ۴۷: تطابق مرتب‌سنجی‌ای با نام دسته — هر دستهٔ واقعی میز خدمات آیکون اختصاصی می‌گیرد
   const n = c ? normalizeFa(c) : '';
+  if (n.includes('کامپیوتر') || n.includes('رایانه') || n.includes('پی سی')) return Laptop; // پیام ۵۵: دستهٔ خدمات کامپیوتری
   if (n.includes('ساختمان') || n.includes('بنایی')) return Building2;
   if (n.includes('تاسیسات') || n.includes('مکانیک')) return Wrench;
   if (n.includes('برق') || n.includes('ایمنی')) return ShieldCheck;
@@ -484,12 +486,18 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
             >
               <span className="flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5" />
-                {/* پیام ۴۸: تیتر بخش حاوی قیمت‌ها — «ریز جزئیات و قیمت‌ها» */}
+                {/* پیام ۴۸: تیتر بخش حاوی قیمت‌ها — پیام ۵۵: «خدمات و قیمت‌ها» */}
                 {t('detailsPricing', lang)} ({faDigits(details.length)})
-                {selIds.length > 0 && <Badge className="h-4 px-1.5 text-[10px]">{faDigits(selIds.length)}</Badge>}
               </span>
               <span className="text-[10px] opacity-80">{openDetails ? '▲' : '▼'}</span>
             </button>
+            {/* پیام ۵۵: قیمت کل نمایشی = حاصل جمع خدمات انتخابی — همیشه نمایان، مستقل از باز/بسته بودن فهرست (دستور مالک) */}
+            {selTotal > 0 && (
+              <p className="flex items-center justify-between border-t border-primary/15 px-3 py-2 text-xs font-extrabold text-primary">
+                <span>{lang === 'fa' ? 'قیمت کل (جمع خدمات انتخابی):' : 'Total (selected services):'}</span>
+                <span className="ltr-num" dir="ltr">{money(selTotal, lang)}{cur}</span>
+              </p>
+            )}
             {openDetails && (
               <div className="border-t border-primary/15 bg-primary/[0.03]">
                 <p className="px-3 pt-2 text-[10px] text-muted-foreground">{t('detailsTitle', lang)}</p>
@@ -514,12 +522,6 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
                     );
                   })}
                 </div>
-                {selTotal > 0 && (
-                  <p className="border-t border-primary/15 px-3 py-2 text-[11px] font-bold text-primary">
-                    {lang === 'fa' ? 'جمع ریز جزئیات انتخابی: ' : 'Selected details total: '}
-                    <span className="ltr-num" dir="ltr">{money(selTotal, lang)}{cur}</span>
-                  </p>
-                )}
                 <AddDetailDialog svc={s} lang={lang} />
               </div>
             )}
@@ -837,7 +839,7 @@ export default function Catalog() {
                   ))}
                 </div>
               )}
-              {/* پیام ۳۳: گرید انواع خدمات به سبک گرید خدمات — آیکون + شمارنده؛ فقط در حالت گشت‌وگذار */}
+              {/* پیام ۳۳: گرید انواع خدمات به سبک گرید خدمات — پیام ۵۵: فقط آیکون + نام، بدون شمارنده/قیمت؛ فقط در حالت گشت‌وگذار */}
               {!dq.trim() && (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                   <button
@@ -849,14 +851,10 @@ export default function Catalog() {
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-extrabold">{t('catAll', lang)}</span>
-                      <span className={`block text-[10px] ${cat === null ? 'opacity-80' : 'text-muted-foreground'}`}>
-                        {faDigits(services.length)} {fa ? 'خدمت' : 'services'}
-                      </span>
                     </span>
                   </button>
                   {categories.map((c) => {
                     const Icon = catIcon(c);
-                    const cnt = services.filter((s) => s.category === c).length;
                     return (
                       <button
                         key={c}
@@ -866,11 +864,9 @@ export default function Catalog() {
                         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${cat === c ? 'bg-white/15' : 'bg-primary/10 text-primary'}`}>
                           <Icon className="h-4.5 w-4.5" />
                         </span>
+                        {/* پیام ۵۵: فقط نام دسته — نه قیمت، نه شمارنده (دستور مالک) */}
                         <span className="min-w-0">
                           <span className="block truncate text-xs font-extrabold">{c}</span>
-                          <span className={`block text-[10px] ${cat === c ? 'opacity-80' : 'text-muted-foreground'}`}>
-                            {faDigits(cnt)} {fa ? 'خدمت' : 'services'}
-                          </span>
                         </span>
                       </button>
                     );
@@ -885,7 +881,8 @@ export default function Catalog() {
                 </button>
                 {subCats.map((sc) => (
                   <button key={sc} onClick={() => setSub(sub === sc ? null : sc)} className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors ${sub === sc ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-secondary'}`}>
-                    {sc} ({faDigits(services.filter((s) => s.category === cat && s.subcategory === sc).length)})
+                    {/* پیام ۵۵: زیرشاخه بدون شمارنده (دستور مالک) */}
+                    {sc}
                   </button>
                 ))}
               </div>
@@ -980,7 +977,7 @@ export default function Catalog() {
                   ))}
                 </div>
                 <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  {fa ? 'برای دیدن همهٔ کالاها و ریزخدمات نصب، به میز کالا بروید.' : 'Open the goods desk for the full list.'}
+                  {fa ? 'برای دیدن همهٔ کالاها و خدمات نصب، به میز کالا بروید.' : 'Open the goods desk for the full list.'}
                 </p>
               </div>
             )}
@@ -1016,7 +1013,8 @@ export default function Catalog() {
         <motion.div initial={{ y: 60 }} animate={{ y: 0 }} className="fixed bottom-4 inset-x-4 z-30 mx-auto max-w-md">
           <Button size="lg" className="w-full gap-2 shadow-xl text-base font-bold" onClick={() => setView('order')}>
             <ShoppingCart className="h-5 w-5" />
-            {t('goToOrder', lang)} ({money(cartCount, lang)} {t('itemsCount', lang)})
+            {/* پیام ۵۵: نوار سبد بدون شمارندهٔ قلم (دستور مالک) */}
+            {t('goToOrder', lang)}
           </Button>
         </motion.div>
       )}

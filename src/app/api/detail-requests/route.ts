@@ -13,7 +13,7 @@ const schema = z.object({
   contact: z.string().trim().min(5).max(80),
 });
 
-/** درخواست «[+] افزودن ریز جزئیات» از میز خدمات — صف تأیید پشتیبانی (پیام ۱۰) */
+/** درخواست «[+] افزودن خدمات» از میز خدمات — صف تأیید پشتیبانی (پیام ۱۰ — نام تازهٔ پیام ۵۵) */
 export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   });
   await queueReport(
     'CONTACT',
-    `پیشنهاد ریز جزئیات جدید برای «${reqRow.serviceName}»`,
+    `پیشنهاد خدمت جدید برای «${reqRow.serviceName}»`,
     [
       `خدمت: ${reqRow.serviceName} (${serviceKey})`,
       `نام پیشنهادی: ${name}`,
@@ -35,6 +35,6 @@ export async function POST(req: Request) {
       `زمان: ${formatJalaliTime(new Date())}`,
     ].join('\n')
   );
-  await logActivity('CUSTOMER', 'پیشنهاد ریز جزئیات', `${reqRow.serviceName} — ${name}`);
+  await logActivity('CUSTOMER', 'پیشنهاد خدمت', `${reqRow.serviceName} — ${name}`);
   return NextResponse.json({ ok: true, id: reqRow.id });
 }

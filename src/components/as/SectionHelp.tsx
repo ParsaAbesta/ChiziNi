@@ -46,7 +46,7 @@ const HELP: Record<HelpView, { fa: { title: string; sub: string; items: string[]
       sub: 'بیش از ۹۵۰ خدمت در ۱۶ دسته — از تعمیرات تا ساختمان و فناوری.',
       items: [
         'با جستجو یا انتخاب دسته، خدمت موردنظر را پیدا کنید.',
-        'فلش کنار هر دسته زیرگروه‌ها را باز می‌کند؛ قیمت فقط در ریز جزئیات است.',
+        'فلش کنار هر دسته زیرگروه‌ها را باز می‌کند؛ قیمت فقط در خدمات است.',
         'با «افزودن» چند خدمت را در سبد جمع کنید و سفارش را ثبت کنید.',
         'دکمهٔ استعلام کنار هر خدمت، قیمت روز را برایتان می‌گیرد.',
         'قیمت‌ها به‌دلیل نوسان بازار تقریبی‌اند؛ ملاک، پیش‌فاکتور سفارش است.',
@@ -67,7 +67,7 @@ const HELP: Record<HelpView, { fa: { title: string; sub: string; items: string[]
   sg: {
     fa: {
       title: 'راهنمای سفارش‌گیر چیزینی',
-      sub: 'ثبت سفارش ترکیبی خدمات، ریزخدمات و کالا با فاکتور شفاف.',
+      sub: 'ثبت سفارش ترکیبی خدمات و کالا با فاکتور شفاف.',
       items: [
         'ابتدا حالت کامل (کاتالوگ سفارش‌گیر) یا خدمات پایه را انتخاب کنید.',
         'آیتم‌ها را به سبد اضافه کنید؛ تعداد و تخفیف در فاکتور اعمال می‌شود.',
@@ -298,20 +298,20 @@ const HELP: Record<HelpView, { fa: { title: string; sub: string; items: string[]
   },
   trust: {
     fa: {
-      title: 'راهنمای نمادها و اعتماد',
-      sub: 'وضعیت اینماد و ساماندهی چیزی‌نی — شفاف و بدون نمایش جعلی.',
+      title: 'راهنمای اعتماد و مجوزها',
+      sub: 'وضعیت دامنه و مجوزهای چیزی‌نی — شفاف و بدون نمایش جعلی.',
       items: [
-        'وضعیت هر نماد و مراحل دریافت آن اینجا آمده است.',
-        'لینک استعلام رسمی هر نماد در دسترس است.',
+        'دامنهٔ رسمی و مراجع مجوز با لینک مستقیم همین‌جاست.',
+        'لینک استعلام رسمی هر مرجع در دسترس است.',
         'هیچ نماد صادرنشده‌ای در سایت نمایش داده نمی‌شود.',
       ],
     },
     en: {
-      title: 'Trust badges guide',
-      sub: 'ChiziNi’s Enamad and Samandehi status — honest, nothing fake.',
+      title: 'Trust & licenses guide',
+      sub: 'ChiziNi’s domain and license status — honest, nothing fake.',
       items: [
-        'Each badge’s current status and issuance steps are listed here.',
-        'The official inquiry link for every badge is available.',
+        'The official domain and license registries are linked here.',
+        'The official inquiry link for every registry is available.',
         'No unissued badge is ever displayed on the site.',
       ],
     },

@@ -23,7 +23,7 @@ import Hamkar from './Hamkar'; // v1.0.1 — پنل همکار/معرف
 // پیام ۳۳: چت‌بات «پشتیبانی هوشمند» به‌کلی از سایت حذف شد (حذف دخالت هوش مصنوعی به دستور مالک)
 import GetAppButton from './GetApp';
 import PartnerStores from './PartnerStores'; // پیام ۴۳ — ثبت فروشگاه همکار (مانند ترب)
-import Trust from './Trust'; // پیام ۴۳ — نمادها و اعتماد (اینماد و…)
+import Trust from './Trust'; // پیام ۴۳ — اعتماد و مجوزها (پیام ۵۵: اینماد/ساماندهی حذف شد)
 import { MIZKALA_PUBLIC_ENABLE, OWN_PUBLIC_ENABLE } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';

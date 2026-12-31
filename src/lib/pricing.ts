@@ -127,7 +127,10 @@ export async function computeQuote(params: QuoteParams): Promise<QuoteResult> {
     const qty = Math.min(Math.max(1, Math.round(it.qty || 1)), 99);
     const selDetails = (it.detailIds ?? []).map((id) => detBy.get(id)).filter((d): d is NonNullable<typeof d> => !!d);
     const perUnitExtra = selDetails.reduce((sum, d) => sum + d.price, 0);
-    const lineTotal = sv.baseRate * qty;
+    // پیام ۵۵ (دستور مالک): «قیمت کل نمایشی از حاصل جمع ریز خدمات بوجود می‌آید» —
+    // وقتی خدماتی انتخاب شده باشد، تنها جمعِ همان‌ها مبنای محاسبه است؛ نرخ پایهٔ خدمت
+    // دوباره حساب نمی‌شود (رفع دوباره‌محاسبه‌ای). خدمت بدون انتخاب، نرخ پایه را نگه می‌دارد.
+    const lineTotal = selDetails.length > 0 ? 0 : sv.baseRate * qty;
     const detailsExtra = perUnitExtra * qty;
     lines.push({
       key: sv.key,

@@ -7,7 +7,7 @@ import Sofareshgir from '@/components/as/Sofareshgir';
  *  بخش ثبت سفارش سایت هم (مسیر /sg) از همین برنامه استفاده می‌کند. */
 export const metadata: Metadata = {
   title: 'ChiziNi Order — ثبت سفارش',
-  description: 'برنامهٔ مستقل ثبت سفارش چیزینی: خدمات، ریزخدمات، کالا و هماهنگی‌ها با فاکتور رسمی روی سرور چیزینی + پرداخت آفلاین با اعلام کد پیگیری',
+  description: 'برنامهٔ مستقل ثبت سفارش چیزینی: خدمات، کالا و هماهنگی‌ها با فاکتور رسمی روی سرور چیزینی + پرداخت آفلاین با اعلام کد پیگیری',
 };
 
 export default function OrderAppPage() {

@@ -90,7 +90,7 @@ export const DICT = {
   loyaltyNextHint: { fa: 'تا سطح بعد', en: 'to next tier' },
   miscAiWait: { fa: 'قیمت‌گذاری این قلم بر عهدهٔ کارشناس است — پس از ثبت سفارش، کارشناس‌ها بررسی و قیمت نهایی را اعلام می‌کنند (معمولاً کمتر از یک ساعت).', en: 'This item is priced by an expert — after submitting the order, experts will confirm the final price (usually within the hour).' },
   proforma: { fa: 'پیش‌فاکتور', en: 'Proforma invoice' },
-  lineItems: { fa: 'ریز خدمات', en: 'Line items' },
+  lineItems: { fa: 'خدمات', en: 'Services' }, // پیام ۵۵: «ریز خدمات را خدمات نامگذاری کن»
   factors: { fa: 'ریز محاسبات (ضریب‌های لحظهٔ انجام)', en: 'Calculation details (live factors)' },
   fSubtotal: { fa: 'جمع نرخ پایه', en: 'Base subtotal' },
   fWeek: { fa: 'ضریب روز هفته', en: 'Weekday factor' },
@@ -439,20 +439,22 @@ export const DICT = {
   kindContribute: { fa: 'مشارکت', en: 'Contribution' },
   noRequests: { fa: 'درخواستی ثبت نشده است', en: 'No requests yet' },
   noProductOrders: { fa: 'سفارش محصولی ثبت نشده است', en: 'No product orders yet' },
-  // ─── پیام ۱۰: نسخهٔ ایران/جهانی، ریز جزئیات، قطعات — پیام ۳۳: کلیدهای هوش مصنوعی حذف شدند ──
+  // ─── پیام ۱۰: نسخهٔ ایران/جهانی، خدمات (نام تازهٔ «ریز جزئیات» — پیام ۵۵)، قطعات ──
+  // پیام ۵۵ (۱۴۰۵/۱۰/۱۱) — دستور مالک: «ریز خدمات را خدمات نامگذاری کن» + «قیمت کل نمایشی
+  // از حاصل جمع ریز خدمات بوجود می‌آید» + «نمایش قیمت را از روی دسته ها حذف کن»
   editionIRAN: { fa: 'نسخهٔ ایران', en: 'Iran edition' },
   editionWORLD: { fa: 'نسخهٔ جهانی', en: 'World edition' },
   editionHint: { fa: 'نسخهٔ ایران فارسی (fa) — نسخهٔ جهانی انگلیسی (en)؛ قیمت‌های نسخهٔ جهانی به دلار آمریکا است.', en: 'Iran edition is Persian (fa) — World edition is English (en); World prices are in USD.' },
-  detailsCount: { fa: 'ریز جزئیات', en: 'Fine details' },
+  detailsCount: { fa: 'خدمات', en: 'Services' },
   // پیام ۴۸ (۱۴۰۵/۱۰/۰۸) — دستور مالک: «بر روی نمایش زیرشاخه‌ها (زیرگروه‌ها) قیمت نداشته باشد، ریز جزئیات قیمت داشته باشد»
-  detailsPricing: { fa: 'ریز جزئیات و قیمت‌ها', en: 'Fine details & pricing' },
-  priceInDetails: { fa: 'قیمت‌ها در ریز جزئیات همین خدمت', en: 'Prices are in the fine details' },
-  detailsTitle: { fa: 'ریز جزئیات را تیک بزنید و تعداد بدهید', en: 'Tick fine details and set quantity' },
+  detailsPricing: { fa: 'خدمات و قیمت‌ها', en: 'Services & pricing' },
+  priceInDetails: { fa: 'قیمت‌ها در خدمات همین مورد', en: 'Prices are in the services below' },
+  detailsTitle: { fa: 'خدمات را تیک بزنید', en: 'Tick the services' },
   unitLbl: { fa: 'عدد', en: 'pcs' },
-  addDetailBtn: { fa: '[+] افزودن ریز جزئیات', en: '[+] Add fine detail' },
-  addDetailTitle: { fa: 'پیشنهاد ریز جزئیات جدید', en: 'Suggest a new fine detail' },
-  addDetailHint: { fa: 'پس از بررسی و تأیید پشتیبانی، برای همیشه به فهرست ریز جزئیات افزوده می‌شود.', en: 'After support review and approval it is added to the list permanently.' },
-  detailName: { fa: 'نام ریز جزئیات', en: 'Detail name' },
+  addDetailBtn: { fa: '[+] افزودن خدمات', en: '[+] Add services' },
+  addDetailTitle: { fa: 'پیشنهاد خدمت جدید', en: 'Suggest a new service' },
+  addDetailHint: { fa: 'پس از بررسی و تأیید پشتیبانی، برای همیشه به فهرست خدمات افزوده می‌شود.', en: 'After support review and approval it is added to the list permanently.' },
+  detailName: { fa: 'نام خدمت', en: 'Service name' },
   detailPrice: { fa: 'قیمت پیشنهادی (اختیاری)', en: 'Suggested price (optional)' },
   yourContact: { fa: 'موبایل یا ایمیل شما', en: 'Your mobile or email' },
   detailSent: { fa: 'ثبت شد؛ پس از تأیید پشتیبانی برای همیشه افزوده می‌شود.', en: 'Saved; it is added permanently once support approves.' },
@@ -465,7 +467,7 @@ export const DICT = {
   emptyProducts: { fa: 'میز محصولات هلدینگ فعلاً خالی است — به‌زودی محصولات خانوادهٔ هلدینگ همین‌جا عرضه می‌شود.', en: 'The holding products showcase is empty for now — holding family products are coming soon.' },
   versionDomain: { fa: 'نسخهٔ {v} — ChiziNi.ir', en: 'Version {v} — ChiziNi.ir' },
   // ─── پیام ۱۰: پنل مدیریت ──
-  adminTabDetailReq: { fa: 'ریز جزئیات درخواستی', en: 'Detail requests' },
+  adminTabDetailReq: { fa: 'خدمات درخواستی', en: 'Requested services' },
   adminTabPriceReq: { fa: 'اصلاح قیمت‌ها', en: 'Price fixes' },
   adminTabParts: { fa: 'قطعات', en: 'Parts' },
   stPending: { fa: 'در انتظار بررسی', en: 'Pending' },
@@ -521,10 +523,11 @@ export const DICT = {
   storesLicenseIssuer: { fa: 'اتحادیه / مرجع صادرکننده (اختیاری)', en: 'Issuing guild / authority (optional)' },
   storesCategory: { fa: 'حوزهٔ فروشگاه', en: 'Store category' },
   storesConsent: { fa: 'قواعد همکاری را می‌پذیرم: تسویه به قیمت انبار، احراز هویت اجباری قبل از فعال‌سازی، و پورسانت توافق‌شدهٔ حین ثبت.', en: 'I accept the partnership terms: warehouse-price settlement, mandatory verification before activation, and the commission agreed at registration.' },
-  // ─── پیام ۴۳: نمادها و اعتماد — پیام ۵۴: نشان‌های «در حال دریافت» حذف شد ───
-  trustTitle: { fa: 'نمادها و اعتماد چیزی‌نی', en: 'ChiziNi trust seals' },
-  trustSub: { fa: 'راهنمای شفاف نمادهای رسمی — مراحل پیگیری با لینک‌های مستقیم همین‌جاست.', en: 'Transparent guide to official seals — follow-up steps with direct links.' },
-  trustStepsTitle: { fa: 'مراحل پیگیری نمادها — با لینک مستقیم قابل کلیک', en: 'Seal follow-up steps — direct clickable links' },
+  // ─── پیام ۴۳: نمادها و اعتماد — پیام ۵۴: نشان‌های «در حال دریافت» حذف شد —
+  // ─── پیام ۵۵: اینماد و ساماندهی به‌کلی حذف شدند (دستور مالک) — فقط دامنه و مجوزها ───
+  trustTitle: { fa: 'اعتماد و مجوزهای چیزی‌نی', en: 'ChiziNi trust & licenses' },
+  trustSub: { fa: 'وضعیت شفاف دامنه و مجوزهای رسمی — پیگیری با لینک مستقیم، بدون نمایش هیچ نماد جعلی.', en: 'Transparent status of the domain and official licenses — direct follow-up links, no fake seals.' },
+  trustStepsTitle: { fa: 'مراحل پیگیری مجوزها — با لینک مستقیم قابل کلیک', en: 'License follow-up steps — direct clickable links' },
 } as const;
 
 export type DictKey = keyof typeof DICT;

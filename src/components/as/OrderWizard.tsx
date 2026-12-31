@@ -367,7 +367,10 @@ export default function OrderWizard() {
                       </p>
                     ) : null}
                     <p className="mt-0.5 text-xs font-bold text-primary ltr-num" dir="ltr">
-                      {money((c.svc.baseRate + (c.svc.details ?? []).filter((d) => c.details?.includes(d.id)).reduce((s, d) => s + d.price, 0)) * c.qty, lang)} {c.svc.currency === 'USD' ? '$' : ''}
+                      {/* پیام ۵۵: قیمت کل ردیف سبد = حاصل جمع خدمات انتخابی؛ نرخ پایه فقط وقتی خدماتی انتخاب نشده */}
+                      {money((c.details?.length
+                        ? (c.svc.details ?? []).filter((d) => c.details?.includes(d.id)).reduce((s, d) => s + d.price, 0)
+                        : c.svc.baseRate) * c.qty, lang)} {c.svc.currency === 'USD' ? '$' : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-1 rounded-lg border p-0.5">

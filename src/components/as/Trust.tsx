@@ -1,11 +1,12 @@
 'use client';
 
 // ─── پیام ۴۳ (۱۴۰۵/۱۰/۰۶): نمادها و اعتماد چیزی‌نی ─────────────────
-// «برای چیزی‌نی، نماد اینماد و... بگذار. (در صورت نیاز به دریافت این نماد ها،
-//  مراحل پیگیری را با لینک مستقیم قابل کلیک بده.)»
 // پیام ۵۴ (دستور مالک): «نشان های اعتماد در حال دریافت را حذف کن.» — کاشی‌های
-// «در حال دریافت» اینماد/ساماندهی حذف شد؛ فقط راهنمای مراحل پیگیری با لینک مستقیم می‌ماند.
-import { BadgeCheck, ShieldCheck, ExternalLink, Landmark, Building2, Phone, MapPin, ReceiptText, Globe2 } from 'lucide-react';
+// «در حال دریافت» حذف شد.
+// پیام ۵۵ (۱۴۰۵/۱۰/۱۱ — دستور مالک): «نماد اعتماد الکترونیکی (اینماد) و نشان ملی
+// رسانه‌های دیجیتال (ساماندهی) را حذف کن.» — دو کارت راهنمای اینماد و ساماندهی
+// به‌کلی حذف شدند؛ فقط دامنهٔ رسمی و مجوزها/احراز هویت می‌ماند.
+import { ExternalLink, Landmark, Building2, Phone, MapPin, ReceiptText, Globe2 } from 'lucide-react';
 import { useAs } from './store';
 import { t } from './i18n';
 import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
@@ -13,11 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 
-// لینک‌های مستقیم رسمی — قابل کلیک (پیام ۴۳)
+// لینک‌های مستقیم رسمی — قابل کلیک (پیام ۴۳) — پیام ۵۵: اینماد/ساماندهی حذف شدند
 const LINKS = {
-  enamad: 'https://enamad.ir/',
-  enamadGuide: 'https://zibal.ir/blog/enamad-registration',
-  samandehi: 'https://samandehi.ir/',
   mojavez: 'https://mojavez.ir/',
   shahkar: 'https://shahkar.ir/',
   neshani: 'https://neshani.ir/',
@@ -58,6 +56,7 @@ export default function Trust() {
       </section>
 
       {/* پیام ۵۴: کاشی‌های «در حال دریافت» حذف شد — نماد صادرنشده نمایش داده نمی‌شود */}
+      {/* پیام ۵۵: کارت‌های راهنمای اینماد و ساماندهی نیز به دستور مالک حذف شدند */}
 
       {/* مراحل پیگیری — لینک مستقیم قابل کلیک (دستور مالک) */}
       <h2 className="mt-8 text-lg font-extrabold">{t('trustStepsTitle', lang)}</h2>
@@ -77,40 +76,7 @@ export default function Trust() {
 
         <Card>
           <CardContent className="p-4 text-sm leading-7">
-            <p className="flex items-center gap-2 font-extrabold"><ShieldCheck className="h-4 w-4 text-primary" />{fa ? '۲) اینماد — نماد اعتماد الکترونیکی' : '2) e-Namad — electronic trust seal'}</p>
-            <ol className="mt-1.5 list-decimal space-y-1.5 ps-5 text-muted-foreground">
-              <li>
-                {fa ? 'ثبت‌نام در سامانهٔ رسمی اینماد (کسب‌وکارها ← ثبت‌نام و ورود به پنل کاربری):' : 'Register at the official eNamad portal (Businesses → Sign up / panel login):'}
-                {' '}<DirectLink href={LINKS.enamad} label="enamad.ir" />
-              </li>
-              <li>{fa ? 'تکمیل اطلاعات کاربر و دامنه (chizini.ir) و انتخاب بستهٔ سرویس' : 'Complete user & domain info (chizini.ir) and pick a service package'}</li>
-              <li>{fa ? 'بارگذاری مدارک: جواز/پروانهٔ کسب، کارت ملی، مدارک مالکیت دامنه' : 'Upload documents: business license, national ID, domain ownership'}</li>
-              <li>{fa ? 'پرداخت هزینهٔ بسته در پنل و درخواست بازرسی' : 'Pay the package fee in the panel and request inspection'}</li>
-              <li>{fa ? 'پس از تأیید بازرس، کد نمایش نماد صادر می‌شود و در فوتر چیزی‌نی قرار می‌گیرد' : 'After inspector approval the seal embed code is issued and placed in the ChiziNi footer'}</li>
-            </ol>
-            <p className="mt-2 text-muted-foreground">
-              {fa ? 'راهنمای تصویری گام‌به‌گام (مستند)' : 'Step-by-step illustrated guide:'}
-              {' '}<DirectLink href={LINKS.enamadGuide} label="zibal.ir/blog/enamad-registration" />
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4 text-sm leading-7">
-            <p className="flex items-center gap-2 font-extrabold"><BadgeCheck className="h-4 w-4 text-primary" />{fa ? '۳) ساماندهی — نشان ملی ثبت رسانه‌های دیجیتال' : '3) Samandehi — national digital-media seal'}</p>
-            <ol className="mt-1.5 list-decimal space-y-1.5 ps-5 text-muted-foreground">
-              <li>{fa ? 'ثبت‌نام در سامانه و تکمیل اطلاعات سایت (دامنه، موضوع، گردش‌کار):' : 'Register and complete site info (domain, subject, workflow):'}
-                {' '}<DirectLink href={LINKS.samandehi} label="samandehi.ir" /></li>
-              <li>{fa ? 'بارگذاری مدارک مالکیت سایت و هویتی' : 'Upload site ownership and identity documents'}</li>
-              <li>{fa ? 'ارسال برای ارزیابی و رفع نواقص (در صورت اعلام)' : 'Submit for assessment and fix any declared gaps'}</li>
-              <li>{fa ? 'دریافت کد نشان و درج در فوتر چیزی‌نی' : 'Receive the seal code and place it in the ChiziNi footer'}</li>
-            </ol>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4 text-sm leading-7">
-            <p className="flex items-center gap-2 font-extrabold"><Landmark className="h-4 w-4 text-primary" />{fa ? '۴) مجوزها و احراز هویت — پایهٔ اعتماد (برای چیزی‌نی و فروشگاه‌های همکار)' : '4) Licenses & identity — the trust base (for ChiziNi and partner stores)'}</p>
+            <p className="flex items-center gap-2 font-extrabold"><Landmark className="h-4 w-4 text-primary" />{fa ? '۲) مجوزها و احراز هویت — پایهٔ اعتماد (برای چیزی‌نی و فروشگاه‌های همکار)' : '2) Licenses & identity — the trust base (for ChiziNi and partner stores)'}</p>
             <div className="mt-2 grid gap-2 text-muted-foreground sm:grid-cols-2">
               <p className="flex items-center gap-2"><Building2 className="h-3.5 w-3.5 shrink-0" />
                 {fa ? 'درگاه ملی مجوزهای کشور (استعلام/صدور جواز):' : 'National licensing portal (license lookup/issue):'}

@@ -104,6 +104,6 @@ export async function POST(req: Request) {
   } else {
     await db.detailRequest.update({ where: { id }, data: { status: 'REJECTED' } });
   }
-  await logActivity('ADMIN', `${approve ? 'تأیید' : 'رد'} پیشنهاد ریز جزئیات`, `${dr.serviceName} — ${dr.name}`);
+  await logActivity('ADMIN', `${approve ? 'تأیید' : 'رد'} پیشنهاد خدمت`, `${dr.serviceName} — ${dr.name}`);
   return NextResponse.json({ ok: true });
 }
