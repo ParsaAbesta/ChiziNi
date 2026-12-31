@@ -92,7 +92,7 @@ export const DICT = {
   proforma: { fa: 'پیش‌فاکتور', en: 'Proforma invoice' },
   lineItems: { fa: 'خدمات', en: 'Services' }, // پیام ۵۵: «ریز خدمات را خدمات نامگذاری کن»
   factors: { fa: 'ریز محاسبات (ضریب‌های لحظهٔ انجام)', en: 'Calculation details (live factors)' },
-  fSubtotal: { fa: 'جمع نرخ پایه', en: 'Base subtotal' },
+  fSubtotal: { fa: 'جمع خدمات', en: 'Services subtotal' }, // پیام ۵۵: مبلغ پایه = حاصل جمع خدمات
   fWeek: { fa: 'ضریب روز هفته', en: 'Weekday factor' },
   fHour: { fa: 'ضریب ساعت', en: 'Hour factor' },
   fDay: { fa: 'نرخ روز خدمت', en: 'Day rate' },
