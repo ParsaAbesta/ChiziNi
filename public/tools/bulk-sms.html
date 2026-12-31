@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پیام‌رسان انبوه — سامانه ارسال پیامک گروهی</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2f7; --card:#ffffff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0;
+  --accent:#4f46e5; --accent2:#7c3aed; --ok:#16a34a; --err:#dc2626; --warn:#d97706;
+  --radius:14px; --shadow:0 1px 3px rgba(15,23,42,.08),0 8px 24px rgba(15,23,42,.06);
+}
+[data-theme="dark"]{
+  --bg:#0b1220; --card:#121b30; --text:#e2e8f0; --muted:#8fa1bb; --border:#22304d;
+  --shadow:0 1px 3px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box; margin:0; padding:0}
+body{font-family:'Vazirmatn',Tahoma,sans-serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.7}
+.app{display:flex; min-height:100vh}
+/* ---------- sidebar ---------- */
+.sidebar{width:232px; flex-shrink:0; background:linear-gradient(180deg,#4338ca,#6d28d9); color:#fff; display:flex; flex-direction:column; position:sticky; top:0; height:100vh}
+.brand{padding:20px 18px 14px; border-bottom:1px solid rgba(255,255,255,.15)}
+.brand h2{font-size:17px; font-weight:800}
+.brand p{font-size:11px; opacity:.75}
+nav{padding:12px 10px; display:flex; flex-direction:column; gap:4px; flex:1}
+.nav-btn{all:unset; cursor:pointer; padding:10px 14px; border-radius:10px; font-family:inherit; font-size:14px; color:#e0e7ff; display:flex; gap:10px; align-items:center; transition:.15s}
+.nav-btn:hover{background:rgba(255,255,255,.12)}
+.nav-btn.active{background:rgba(255,255,255,.22); color:#fff; font-weight:700}
+.sidebar-foot{padding:12px 14px; border-top:1px solid rgba(255,255,255,.15); display:flex; justify-content:space-between; align-items:center}
+.sidebar-foot button{all:unset; cursor:pointer; font-size:18px; padding:6px 10px; border-radius:8px; background:rgba(255,255,255,.12)}
+.ver{font-size:11px; opacity:.6}
+/* ---------- main ---------- */
+.main{flex:1; padding:22px 26px 60px; min-width:0}
+.topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; gap:12px}
+.topbar h1{font-size:21px; font-weight:800}
+.job-badge{display:none; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:5px 14px; border-radius:99px; font-size:12px; font-weight:700; cursor:pointer; animation:pulse 1.5s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.view{display:none}
+.view.active{display:block}
+.card{background:var(--card); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px; margin-bottom:16px}
+.card h3{font-size:15px; margin-bottom:12px; display:flex; align-items:center; gap:8px}
+.cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px}
+.stat{display:flex; align-items:center; gap:12px; padding:16px}
+.stat-icon{font-size:24px; width:48px; height:48px; border-radius:12px; background:linear-gradient(135deg,#eef2ff,#f5f3ff); display:flex; align-items:center; justify-content:center}
+.stat-num{font-size:22px; font-weight:800}
+.stat-label{font-size:12px; color:var(--muted)}
+/* ---------- controls ---------- */
+.btn{all:unset; cursor:pointer; font-family:inherit; font-size:13px; font-weight:600; padding:9px 16px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); display:inline-flex; align-items:center; gap:6px; transition:.15s}
+.btn:hover{border-color:var(--accent); color:var(--accent)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border:none}
+.btn.primary:hover{opacity:.9; color:#fff}
+.btn.danger{color:var(--err); border-color:#fecaca}
+.btn.danger:hover{background:#fef2f2; color:var(--err)}
+.btn.ok{color:var(--ok)}
+.btn:disabled{opacity:.45; cursor:not-allowed}
+.btn.small{padding:5px 10px; font-size:12px; border-radius:8px}
+input,select,textarea{font-family:inherit; font-size:13px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); outline:none; transition:.15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+textarea{width:100%; resize:vertical; min-height:110px; line-height:1.9}
+label{font-size:12.5px; font-weight:600; color:var(--muted); display:block; margin-bottom:5px}
+.field{margin-bottom:13px}
+.row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.muted{color:var(--muted); font-size:12.5px}
+.toolbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px}
+.toolbar input,.toolbar select{max-width:200px}
+/* ---------- table ---------- */
+.table-wrap{overflow:auto}
+table{width:100%; border-collapse:collapse; font-size:13px}
+th{text-align:right; font-size:11.5px; color:var(--muted); padding:9px 10px; border-bottom:2px solid var(--border); white-space:nowrap}
+td{padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:middle}
+tr:hover td{background:rgba(79,70,229,.04)}
+.ltr{direction:ltr; unicode-bidi:embed; font-family:monospace; font-size:12.5px}
+.badge{padding:3px 10px; border-radius:99px; font-size:11px; font-weight:700; white-space:nowrap}
+.badge.sent{background:#dcfce7; color:#166534}
+.badge.failed{background:#fee2e2; color:#991b1b}
+.badge.pending{background:#fef3c7; color:#92400e}
+.badge.info{background:#dbeafe; color:#1e40af}
+.row-actions{display:flex; gap:4px}
+.icon-btn{all:unset; cursor:pointer; padding:4px 7px; border-radius:7px; font-size:14px}
+.icon-btn:hover{background:var(--bg)}
+.empty{text-align:center; color:var(--muted); padding:34px 10px; font-size:13px}
+/* ---------- progress ---------- */
+.pbar{height:12px; background:var(--bg); border-radius:99px; overflow:hidden; border:1px solid var(--border); margin:10px 0}
+.pbar>div{height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:99px; transition:width .4s}
+.prog-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin-top:10px}
+.prog-grid .stat{padding:10px 14px}
+.prog-grid .stat-num{font-size:17px}
+.rline{font-size:12px; padding:5px 10px; border-radius:8px; background:var(--bg); margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.rline.ok{color:var(--ok)} .rline.err{color:var(--err)} .rline.wait{color:var(--warn)}
+/* ---------- template cards ---------- */
+.tmpl-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px}
+.tmpl-card{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:8px}
+.tmpl-card h4{font-size:14px}
+.tmpl-text{font-size:12px; color:var(--muted); white-space:pre-wrap; max-height:90px; overflow:hidden; flex:1}
+/* ---------- modal & toast ---------- */
+.modal-backdrop{position:fixed; inset:0; background:rgba(2,6,23,.55); display:none; align-items:center; justify-content:center; z-index:50; padding:16px}
+.modal-backdrop.show{display:flex}
+.modal{background:var(--card); border-radius:16px; padding:22px; width:100%; max-width:440px; box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.modal h3{margin-bottom:16px}
+.modal-actions{display:flex; gap:8px; justify-content:flex-start; margin-top:18px}
+#toastWrap{position:fixed; bottom:18px; right:18px; z-index:99; display:flex; flex-direction:column; gap:8px; max-width:340px}
+.toast{background:#1e293b; color:#f1f5f9; padding:11px 16px; border-radius:12px; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,.3); animation:slideIn .25s}
+.toast.success{background:#14532d} .toast.error{background:#7f1d1d} .toast.warn{background:#78350f}
+@keyframes slideIn{from{transform:translateY(12px); opacity:0}}
+/* ---------- switch ---------- */
+.switch{position:relative; display:inline-block; width:40px; height:22px; flex-shrink:0}
+.switch input{opacity:0; width:0; height:0}
+.slider{position:absolute; inset:0; background:#cbd5e1; border-radius:99px; cursor:pointer; transition:.2s}
+.slider:before{content:""; position:absolute; height:16px; width:16px; right:3px; top:3px; background:#fff; border-radius:50%; transition:.2s}
+.switch input:checked + .slider{background:var(--accent)}
+.switch input:checked + .slider:before{transform:translateX(-18px)}
+/* ---------- guide ---------- */
+details{border:1px solid var(--border); border-radius:12px; padding:12px 16px; margin-bottom:10px; background:var(--card)}
+summary{cursor:pointer; font-weight:700; font-size:14px}
+details pre{direction:ltr; text-align:left; background:#0f172a; color:#e2e8f0; padding:14px; border-radius:10px; overflow:auto; font-size:12px; margin-top:10px; line-height:1.6}
+.notice{border-radius:12px; padding:12px 16px; font-size:12.5px; margin-bottom:14px}
+.notice.warn{background:#fef3c7; border:1px solid #fcd34d; color:#92400e}
+.notice.info{background:#dbeafe; border:1px solid #bfdbfe; color:#1e40af}
+.kbd{background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:1px 7px; font-size:12px; direction:ltr; display:inline-block}
+@media(max-width:860px){
+  .app{flex-direction:column}
+  .sidebar{width:100%; height:auto; position:static; flex-direction:row; align-items:center; overflow-x:auto}
+  .brand{border:none; padding:12px 14px; white-space:nowrap}
+  nav{flex-direction:row; padding:8px}
+  .nav-btn{white-space:nowrap}
+  .sidebar-foot{border:none; padding:8px}
+  .ver{display:none}
+  .main{padding:16px 14px 50px}
+  .grid2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <h2>📩 پیام‌رسان انبوه</h2>
+      <p>سامانه مدیریت و ارسال گروهی پیامک</p>
+    </div>
+    <nav>
+      <button class="nav-btn active" data-view="dashboard">📊 داشبورد</button>
+      <button class="nav-btn" data-view="contacts">👥 مخاطبین</button>
+      <button class="nav-btn" data-view="templates">📝 قالب‌های پیام</button>
+      <button class="nav-btn" data-view="send">🚀 ارسال پیام</button>
+      <button class="nav-btn" data-view="logs">📋 گزارش‌ها</button>
+      <button class="nav-btn" data-view="settings">⚙️ تنظیمات</button>
+      <button class="nav-btn" data-view="guide">❓ راهنما</button>
+    </nav>
+    <div class="sidebar-foot">
+      <button id="themeToggle" title="تغییر پوسته">🌙</button>
+      <span class="ver">نسخه ۱.۰</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1 id="viewTitle">داشبورد</h1>
+      <button class="job-badge" id="jobBadge">🚀 در حال ارسال…</button>
+    </header>
+
+    <!-- ============ داشبورد ============ -->
+    <section id="view-dashboard" class="view active">
+      <div class="cards">
+        <div class="card stat"><div class="stat-icon">👥</div><div><div class="stat-num" id="stContacts">0</div><div class="stat-label">مخاطبین</div></div></div>
+        <div class="card stat"><div class="stat-icon">✅</div><div><div class="stat-num" id="stSentToday">0</div><div class="stat-label">ارسال موفق امروز</div></div></div>
+        <div class="card stat"><div class="stat-icon">❌</div><div><div class="stat-num" id="stFailedToday">0</div><div class="stat-label">ناموفق امروز</div></div></div>
+        <div class="card stat"><div class="stat-icon">📨</div><div><div class="stat-num" id="stTotal">0</div><div class="stat-label">کل ارسال‌های موفق</div></div></div>
+        <div class="card stat"><div class="stat-icon">🚫</div><div><div class="stat-num" id="stBlacklist">0</div><div class="stat-label">لیست سیاه</div></div></div>
+      </div>
+      <div class="card" id="dashJob" hidden>
+        <h3>🚀 ارسال در جریان است</h3>
+        <p class="muted" id="dashJobText"></p>
+        <div class="row" style="margin-top:10px"><button class="btn primary small" id="btnDashGoSend">مشاهده پیشرفت</button></div>
+      </div>
+      <div class="card">
+        <h3>⚡ دسترسی سریع</h3>
+        <div class="row">
+          <button class="btn primary" id="qaSend">🚀 ارسال جدید</button>
+          <button class="btn" id="qaAdd">＋ افزودن مخاطب</button>
+          <button class="btn" id="qaImport">⬆️ ورود از CSV</button>
+          <button class="btn" id="qaTemplate">📝 قالب جدید</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🔌 وضعیت اتصال</h3>
+        <p class="muted" id="dashProvider"></p>
+      </div>
+    </section>
+
+    <!-- ============ مخاطبین ============ -->
+    <section id="view-contacts" class="view">
+      <div class="toolbar">
+        <button class="btn primary" id="btnAddContact">＋ افزودن مخاطب</button>
+        <button class="btn" id="btnImportCsv">⬆️ ورود CSV</button>
+        <button class="btn" id="btnExportCsv">⬇️ خروجی CSV</button>
+        <button class="btn" id="btnDedupe">🧹 حذف تکراری‌ها</button>
+        <button class="btn" id="btnBlackSel">🚫 انتخاب‌شده‌ها ← لیست سیاه</button>
+        <button class="btn danger" id="btnDelSel">🗑 حذف انتخاب‌شده‌ها</button>
+        <input type="file" id="csvFile" accept=".csv,text/csv" hidden>
+      </div>
+      <div class="toolbar">
+        <input id="contactSearch" placeholder="🔍 جستجوی نام یا شماره…" style="max-width:240px">
+        <select id="contactGroupFilter"><option value="">همه گروه‌ها</option></select>
+        <select id="contactListMode">
+          <option value="active">مخاطبین</option>
+          <option value="blacklist">لیست سیاه (انصراف‌داده‌ها)</option>
+        </select>
+        <span class="muted" id="contactsMeta"></span>
+      </div>
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th style="width:34px"><input type="checkbox" id="selAll"></th><th>نام</th><th>شماره موبایل</th><th>گروه</th><th style="width:120px">عملیات</th></tr></thead>
+          <tbody id="contactsBody"></tbody>
+        </table>
+        <div id="contactsEmpty" class="empty" hidden>مخاطبی یافت نشد — با دکمه «افزودن مخاطب» یا «ورود CSV» شروع کنید.</div>
+      </div>
+    </section>
+
+    <!-- ============ قالب‌ها ============ -->
+    <section id="view-templates" class="view">
+      <div class="toolbar">
+        <button class="btn primary" id="btnAddTemplate">＋ قالب جدید</button>
+        <span class="muted">در متن از متغیرهای <span class="kbd">{name}</span> و <span class="kbd">{phone}</span> استفاده کنید تا برای هر گیرنده شخصی‌سازی شود.</span>
+      </div>
+      <div class="tmpl-grid" id="templatesGrid"></div>
+      <div id="templatesEmpty" class="empty" hidden>هنوز قالبی نساخته‌اید.</div>
+    </section>
+
+    <!-- ============ ارسال ============ -->
+    <section id="view-send" class="view">
+      <div class="notice warn">⚠️ فقط به افرادی که رضایت دریافت پیام دارند پیام بفرستید و قوانین ارسال پیامکی (سهمیه خط، ساعت مجاز) را رعایت کنید. سقف واقعی ارسال = اعتبار و سهمیهٔ پنل ارائه‌دهندهٔ شماست.</div>
+
+      <div class="card">
+        <h3>👥 گیرندگان</h3>
+        <div class="grid2">
+          <div class="field">
+            <label>منبع شماره‌ها</label>
+            <select id="sendSource">
+              <option value="all">همه مخاطبین</option>
+              <option value="group">یک گروه خاص</option>
+              <option value="manual">شماره‌های دستی / paste</option>
+            </select>
+          </div>
+          <div class="field" id="groupWrap" hidden>
+            <label>گروه</label>
+            <select id="sendGroup"></select>
+          </div>
+        </div>
+        <div class="field" id="manualWrap" hidden>
+          <label>شماره‌ها (هر خط یک شماره — اختیاری: «نام,شماره»)</label>
+          <textarea id="manualNumbers" placeholder="09121234567&#10;علی رضایی,09351234567&#10;+989121234567"></textarea>
+        </div>
+        <p class="muted" id="recipientInfo"></p>
+        <div id="invalidWarn" hidden style="margin-top:8px"></div>
+      </div>
+
+      <div class="card">
+        <h3>✉️ متن پیام</h3>
+        <div class="row" style="margin-bottom:10px">
+          <select id="msgMode" style="max-width:220px">
+            <option value="custom">✍️ متن جدید</option>
+            <option value="tmpl">📝 استفاده از قالب</option>
+          </select>
+          <select id="tmplSelect" hidden></select>
+        </div>
+        <div id="customWrap">
+          <div class="row" style="margin-bottom:8px">
+            <button class="btn small" data-var="{name}">＋ نام گیرنده</button>
+            <button class="btn small" data-var="{phone}">＋ شماره گیرنده</button>
+            <span class="muted">متن خالی = حذف متغیر</span>
+          </div>
+          <textarea id="msgText" placeholder="متن پیام خود را بنویسید…"></textarea>
+        </div>
+        <div class="row" style="margin-top:10px; gap:18px">
+          <span class="muted">تعداد کاراکتر: <b id="cntChars">0</b></span>
+          <span class="muted">تعداد پارت: <b id="cntParts">0</b></span>
+          <span class="muted">(پیام فارسی: پارت اول ۷۰ و پارت‌های بعدی ۶۷ کاراکتر)</span>
+        </div>
+        <div style="margin-top:12px">
+          <label>پیش‌نمایش برای اولین گیرنده</label>
+          <div class="rline" id="msgPreview" style="white-space:pre-wrap; padding:12px; font-size:13px">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>⚙️ تنظیمات ارسال</h3>
+        <div class="grid2">
+          <div class="field">
+            <label>سرعت ارسال: <b id="rateLabel">60</b> پیام در دقیقه</label>
+            <div class="row">
+              <input type="range" id="rateRange" min="1" max="6000" value="60" style="flex:1">
+              <input type="number" id="rateNum" min="1" max="6000" value="60" style="width:90px">
+            </div>
+          </div>
+          <div class="field">
+            <label>بازه مجاز ارسال (جلوگیری از ارسال شبانه)</label>
+            <div class="row">
+              <label class="switch"><input type="checkbox" id="respectWindow" checked><span class="slider"></span></label>
+              <input type="time" id="winStart" value="08:00" style="width:110px">
+              <span class="muted">تا</span>
+              <input type="time" id="winEnd" value="21:00" style="width:110px">
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>ارسال پیام آزمایشی به شماره خودتان (برای تست اتصال به پنل)</label>
+          <div class="row">
+            <input type="tel" id="testNum" placeholder="0912…" style="width:180px" dir="ltr">
+            <button class="btn" id="btnTestSend">🧪 ارسال آزمایشی</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📈 خلاصه و شروع</h3>
+        <div class="prog-grid">
+          <div class="card stat"><div><div class="stat-num" id="statRecipients">0</div><div class="stat-label">گیرنده</div></div></div>
+          <div class="card stat"><div><div class="stat-num" id="statExcluded">0</div><div class="stat-label">حذف‌شده (لیست سیاه/تکراری)</div></div></div>
+          <div class="card stat"><div><div class="stat-num" id="statTotalSms">0</div><div class="stat-label">مجموع پارت‌ها</div></div></div>
+          <div class="card stat"><div><div class="stat-num" id="statEstTime">—</div><div class="stat-label">زمان تقریبی</div></div></div>
+          <div class="card stat"><div><div class="stat-num" id="statCost">—</div><div class="stat-label">هزینه تخمینی</div></div></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn primary" id="btnStart">🚀 شروع ارسال</button>
+          <button class="btn" id="btnPause" disabled>⏸ توقف موقت</button>
+          <button class="btn" id="btnResume" disabled>▶️ ادامه</button>
+          <button class="btn danger" id="btnCancel" disabled>⏹ لغو</button>
+        </div>
+      </div>
+
+      <div class="card" id="progCard" hidden>
+        <h3>📊 پیشرفت ارسال</h3>
+        <div class="pbar"><div id="pbarFill"></div></div>
+        <p class="muted" id="progLabel"></p>
+        <div class="prog-grid">
+          <div class="card stat"><div><div class="stat-num" id="progSent" style="color:var(--ok)">0</div><div class="stat-label">موفق</div></div></div>
+          <div class="card stat"><div><div class="stat-num" id="progFailed" style="color:var(--err)">0</div><div class="stat-label">ناموفق</div></div></div>
+          <div class="card stat"><div><div class="stat-num" id="progElapsed">0:00</div><div class="stat-label">زمان سپری‌شده</div></div></div>
+          <div class="card stat"><div><div class="stat-num" id="progRemaining">—</div><div class="stat-label">زمان باقی‌مانده</div></div></div>
+        </div>
+        <div id="progRecent"></div>
+        <div class="row" style="margin-top:10px"><button class="btn small" id="btnCloseProg">بستن پنل پیشرفت</button></div>
+      </div>
+    </section>
+
+    <!-- ============ گزارش‌ها ============ -->
+    <section id="view-logs" class="view">
+      <div class="toolbar">
+        <select id="logStatus">
+          <option value="">همه وضعیت‌ها</option>
+          <option value="sent">موفق</option>
+          <option value="failed">ناموفق</option>
+        </select>
+        <input id="logSearch" placeholder="🔍 جستجوی شماره یا نام…" style="max-width:220px">
+        <button class="btn" id="btnExportLogs">⬇️ خروجی CSV</button>
+        <button class="btn danger" id="btnClearLogs">🗑 پاک‌کردن گزارش‌ها</button>
+        <span class="muted" id="logMeta"></span>
+      </div>
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th>زمان</th><th>شماره</th><th>نام</th><th>وضعیت</th><th>پیام</th><th>خطا</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+        <div id="logEmpty" class="empty" hidden>گزارشی ثبت نشده است.</div>
+      </div>
+    </section>
+
+    <!-- ============ تنظیمات ============ -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <h3>🔌 ارائه‌دهنده پیامک</h3>
+        <div class="notice info">حالت آزمایشی بدون نیاز به حساب، ارسال را شبیه‌سازی می‌کند تا با برنامه کار کنید. برای ارسال واقعی باید در یکی از پنل‌های رسمی حساب داشته باشید و کلید API آن را وارد کنید. کلیدها فقط در حافظهٔ محلی مرورگر همین دستگاه ذخیره می‌شوند.</div>
+        <div class="field">
+          <label>ارائه‌دهنده</label>
+          <select id="setProvider" style="max-width:320px">
+            <option value="test">🧪 حالت آزمایشی (شبیه‌سازی)</option>
+            <option value="kavenegar">کاوه‌نگار (Kavenegar)</option>
+            <option value="melipayamak">ملی‌پیامک (Melipayamak)</option>
+            <option value="smsir">SMS.ir</option>
+            <option value="twilio">تویلیو (Twilio)</option>
+            <option value="custom">وب‌هوک سفارشی</option>
+          </select>
+        </div>
+        <div class="field" data-prov="test">
+          <p class="muted">🧪 در این حالت هر پیام پس از چند صد میلی‌ثانیه با نرخ موفقیت ~۹۲٪ شبیه‌سازی می‌شود؛ هیچ پیامی در اینترنت ارسال نمی‌شود.</p>
+        </div>
+        <div class="field" data-prov="kavenegar melipayamak smsir twilio">
+          <label id="apiKeyLabel">کلید API</label>
+          <input type="password" id="apiKey" placeholder="کلید API پنل خود را وارد کنید" style="max-width:420px" dir="ltr">
+        </div>
+        <div class="field" data-prov="melipayamak twilio">
+          <label id="apiSecretLabel">رمز عبور / Auth Token</label>
+          <input type="password" id="apiSecret" style="max-width:420px" dir="ltr">
+        </div>
+        <div class="field" data-prov="twilio">
+          <label>Account SID</label>
+          <input type="text" id="accountSid" style="max-width:420px" dir="ltr">
+        </div>
+        <div class="field" data-prov="kavenegar melipayamak smsir twilio custom">
+          <label>خط ارسال (Sender / Line Number)</label>
+          <input type="text" id="sender" placeholder="مثلاً 10004346 یا شماره خط شما" style="max-width:260px" dir="ltr">
+        </div>
+        <div class="field" data-prov="custom">
+          <label>آدرس وب‌هوک (با متغیرهای {phone} و {message} و {sender})</label>
+          <input type="text" id="customUrl" style="max-width:520px" dir="ltr">
+          <div class="row" style="margin-top:8px">
+            <label>متد:</label>
+            <select id="customMethod" style="width:120px"><option value="GET">GET</option><option value="POST">POST (JSON)</option></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>آدرس پروکسی (اختیاری — در صورت خطای CORS)</label>
+          <input type="text" id="proxyUrl" placeholder="مثلاً http://localhost:8787" style="max-width:420px" dir="ltr">
+          <p class="muted">بخشی از APIهای پیامک اجازهٔ فراخوانی مستقیم از مرورگر (CORS) را نمی‌دهند. یک پروکسی سبک بسازید (کد آماده در تب «راهنما») و آدرسش را اینجا وارد کنید. برنامه درخواست را به صورت <span class="kbd">proxy?url=...</span> می‌فرستد و پروکسی باید کل درخواست را به مقصد بازارسال کند.</p>
+        </div>
+        <div class="field">
+          <label>قیمت هر پارت پیامک (تومان — برای تخمین هزینه؛ ۰ = غیرفعال)</label>
+          <input type="number" id="pricePerSms" min="0" step="1" style="width:160px">
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn primary" id="btnSaveSettings">💾 ذخیره تنظیمات</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🗑 منطقه خطر</h3>
+        <div class="row">
+          <button class="btn danger" id="btnResetAll">پاک‌کردن همه داده‌ها (مخاطبین، قالب‌ها، گزارش‌ها)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ راهنما ============ -->
+    <section id="view-guide" class="view">
+      <details open>
+        <summary>🚀 شروع سریع در ۵ قدم</summary>
+        <div style="margin-top:10px; font-size:13.5px">
+          <p>۱. در تب <b>مخاطبین</b> شماره‌ها را وارد کنید (دستی یا با فایل CSV شامل ستون‌های نام و شماره).</p>
+          <p>۲. در تب <b>قالب‌ها</b> متن پیام را با متغیرهای <span class="kbd">{name}</span> و <span class="kbd">{phone}</span> بسازید (اختیاری).</p>
+          <p>۳. در <b>تنظیمات</b> ارائه‌دهنده را انتخاب و کلید API خط خود را وارد کنید. تا قبل از آن، «حالت آزمایشی» فعال است.</p>
+          <p>۴. در تب <b>ارسال</b> گیرندگان، متن و سرعت را مشخص و «شروع ارسال» را بزنید. ارسال در پس‌زمینه ادامه دارد؛ می‌توانید توقف/ادامه/لغو کنید.</p>
+          <p>۵. نتیجهٔ هر شماره در تب <b>گزارش‌ها</b> ثبت می‌شود و قابل خروجی CSV است.</p>
+        </div>
+      </details>
+      <details>
+        <summary>🔑 دریافت کلید از ارائه‌دهندگان</summary>
+        <div style="margin-top:10px; font-size:13.5px">
+          <p><b>کاوه‌نگار:</b> پس از ثبت‌نام در kavenegar.com، کلید API از بخش «حساب کاربری → کلید API». خط ارسال اختیاری است.</p>
+          <p><b>ملی‌پیامک:</b> نام کاربری و رمز پنل rest.payamak-panel.com؛ خط ارسال الزامی است.</p>
+          <p><b>SMS.ir:</b> کلید API (X-API-Key) از پنل sms.ir؛ شماره خط (LineNumber) الزامی است.</p>
+          <p><b>Twilio:</b> Account SID و Auth Token از کنسول twilio.com؛ شماره فرستنده الزامی است.</p>
+        </div>
+      </details>
+      <details>
+        <summary>🌐 خطای CORS و ساخت پروکسی سبک</summary>
+        <div style="margin-top:10px; font-size:13.5px">
+          <p>چون این برنامه کاملاً مرورگری است، برخی APIها درخواست مستقیم را با خطای CORS رد می‌کنند (خطا در گزارش به شکل «خطای شبکه/CORS» ثبت می‌شود). راه‌حل: روی رایانه یا سرور خودتان این پروکسی کوچک Node.js را اجرا کنید و آدرس <span class="kbd">http://localhost:8787</span> را در تنظیمات وارد کنید:</p>
+<pre>// proxy.js — اجرا: node proxy.js
+const http = require('http');
+const https = require('https');
+http.createServer((req, res) => {
+  const target = new URL(req.url, 'http://localhost').searchParams.get('url');
+  if (!target) { res.writeHead(400); res.end('missing url'); return; }
+  const u = new URL(target);
+  const headers = { ...req.headers, host: u.host };
+  delete headers.origin; delete headers.referer;
+  const prox = https.request(u, { method: req.method, headers }, (pr) => {
+    res.writeHead(pr.statusCode, pr.headers);
+    pr.pipe(res);
+  });
+  prox.on('error', (e) => { res.writeHead(502); res.end(String(e)); });
+  req.pipe(prox);
+}).listen(8787, () => console.log('proxy on :8787'));</pre>
+          <p class="muted">این پروکسی را فقط برای خودتان و در شبکهٔ خصوصی اجرا کنید؛ آن را عمومی نکنید.</p>
+        </div>
+      </details>
+      <details>
+        <summary>📄 قالب فایل CSV</summary>
+        <div style="margin-top:10px; font-size:13.5px">
+          <p>فایل باید شامل ستون شماره باشد؛ ستون نام و گروه اختیاری است. هدر انگلیسی یا فارسی پذیرفته می‌شود:</p>
+<pre style="direction:ltr; text-align:left">name,phone,group
+Ali,09121234567,VIP
+Sara,09351112233,VIP
+Reza,09197778899,</pre>
+          <p>شماره‌ها به صورت خودکار به قالب <span class="kbd">09xxxxxxxxx</span> یکسان‌سازی می‌شوند (‏+98 و 98 نیز پذیرفته می‌شود) و شماره‌های نامعتبر یا تکراری در زمان ورود حذف می‌شوند.</p>
+        </div>
+      </details>
+      <details>
+        <summary>⚖️ نکات مهم و مسئولیت استفاده</summary>
+        <div style="margin-top:10px; font-size:13.5px">
+          <p>• «بدون محدودیت» به معنای نداشتن سقف نرم‌افزاری است؛ سقف واقعی، اعتبار و سهمیهٔ پنل ارائه‌دهندهٔ شماست. هیچ ابزاری نباید و نمی‌تواند محدودیت‌های اپراتور را دور بزند.</p>
+          <p>• ارسال پیام تبلیغاتی به افراد بدون رضایت، خلاف مقررات است و ممکن است موجب مسدودی خط شما شود. از قابلیت «لیست سیاه» برای حذف انصراف‌داده‌ها استفاده کنید.</p>
+          <p>• بازهٔ مجاز ارسال را فعال نگه دارید تا از ارسال شبانه جلوگیری شود.</p>
+          <p>• مسئولیت قانونی محتوای پیام‌ها و نحوهٔ استفاده بر عهدهٔ کاربر است.</p>
+        </div>
+      </details>
+    </section>
+  </main>
+</div>
+
+<!-- ============ مودال مخاطب ============ -->
+<div class="modal-backdrop" id="modalContact">
+  <div class="modal">
+    <h3 id="modalContactTitle">افزودن مخاطب</h3>
+    <div class="field"><label>نام و نام خانوادگی</label><input id="mName" style="width:100%"></div>
+    <div class="field"><label>شماره موبایل (09… یا +98…)</label><input id="mPhone" style="width:100%" dir="ltr"></div>
+    <div class="field"><label>گروه (اختیاری)</label><input id="mGroup" style="width:100%" list="groupList"><datalist id="groupList"></datalist></div>
+    <div class="modal-actions">
+      <button class="btn primary" id="btnContactSave">💾 ذخیره</button>
+      <button class="btn" data-close="modalContact">انصراف</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ مودال قالب ============ -->
+<div class="modal-backdrop" id="modalTmpl">
+  <div class="modal">
+    <h3 id="modalTmplTitle">قالب جدید</h3>
+    <div class="field"><label>عنوان قالب</label><input id="tName" style="width:100%"></div>
+    <div class="field"><label>متن قالب</label><textarea id="tText" style="min-height:130px"></textarea>
+      <div class="row" style="margin-top:6px">
+        <button class="btn small" data-var-t="{name}">＋ {name}</button>
+        <button class="btn small" data-var-t="{phone}">＋ {phone}</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn primary" id="btnTmplSave">💾 ذخیره</button>
+      <button class="btn" data-close="modalTmpl">انصراف</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ مودال تأیید ============ -->
+<div class="modal-backdrop" id="modalConfirm">
+  <div class="modal">
+    <h3>تأیید عملیات</h3>
+    <p id="confirmMsg" style="font-size:13.5px"></p>
+    <div class="modal-actions">
+      <button class="btn danger" id="btnConfirmYes">بله، انجام بده</button>
+      <button class="btn" data-close="modalConfirm">انصراف</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastWrap"></div>
+
+<script>
+'use strict';
+/* ================= utilities ================= */
+const LS_KEY = 'bulkSmsState_v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function toast(msg, type = 'info', ms = 3200) {
+  const d = document.createElement('div');
+  d.className = 'toast ' + type;
+  d.textContent = msg;
+  $('toastWrap').appendChild(d);
+  setTimeout(() => d.remove(), ms);
+}
+function fmtDateTime(t) {
+  try { return new Date(t).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }); }
+  catch (e) { return new Date(t).toLocaleString(); }
+}
+function fmtDur(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(ss).padStart(2, '0');
+}
+
+/* ================= state ================= */
+function defaults() {
+  return {
+    contacts: [], blacklist: [],
+    templates: [{ id: uid(), name: 'خوش‌آمدگویی', text: 'سلام {name} عزیز،\nبه مجموعه ما خوش آمدید. 🌹' }],
+    log: [],
+    settings: {
+      provider: 'test', apiKey: '', apiSecret: '', accountSid: '',
+      sender: '', customUrl: '', customMethod: 'GET', proxyUrl: '',
+      ratePerMin: 60, respectWindow: true, windowStart: '08:00', windowEnd: '21:00',
+      pricePerSms: 0
+    }
+  };
+}
+function migrate(s) { const d = defaults(); return { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } }; }
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(LS_KEY)); if (s && typeof s === 'object') return migrate(s); } catch (e) {}
+  return defaults();
+}
+let state = load();
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+
+/* ================= phone & sms helpers ================= */
+function normPhone(p) {
+  let s = String(p || '').replace(/[^\d+]/g, '').replace(/^\+98/, '0').replace(/^98/, '0').replace(/^9(\d{9})$/, '09$1');
+  return /^09\d{9}$/.test(s) ? s : null;
+}
+function smsParts(t) {
+  if (!t) return 0;
+  const len = [...t].length;
+  if (/[^\x00-\x7F]/.test(t)) return len <= 70 ? 1 : Math.ceil(len / 67);
+  return len <= 160 ? 1 : Math.ceil(len / 153);
+}
+function renderMsg(t, c) {
+  return t.replace(/\{name\}/g, (c.name || '').trim() || 'دوست عزیز').replace(/\{phone\}/g, c.phone || '');
+}
+function inBlacklist(p) { return state.blacklist.includes(p); }
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+      else cur += c;
+    } else if (c === '"') inQ = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cur); cur = '';
+      if (row.length > 1 || row[0].trim() !== '') rows.push(row);
+      row = [];
+    } else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); if (row.length > 1 || row[0].trim() !== '') rows.push(row); }
+  return rows;
+}
+function androidKeepScreen(on) {
+  try { if (window.AndroidBridge && AndroidBridge.keepScreenOn) AndroidBridge.keepScreenOn(on); } catch (e) {}
+}
+function androidSave(name, content) {
+  try { if (window.AndroidBridge && AndroidBridge.saveFile) { AndroidBridge.saveFile(name, content); return true; } } catch (e) {}
+  return false;
+}
+function download(filename, content) {
+  if (androidSave(filename, '\uFEFF' + content)) { toast('فایل در پوشه Downloads ذخیره شد', 'success'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8' }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ================= navigation ================= */
+const titles = { dashboard: 'داشبورد', contacts: 'مخاطبین', templates: 'قالب‌های پیام', send: 'ارسال پیام', logs: 'گزارش ارسال‌ها', settings: 'تنظیمات', guide: 'راهنما' };
+function switchView(v) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
+  $('viewTitle').textContent = titles[v] || v;
+  if (v === 'dashboard') renderDashboard();
+  if (v === 'contacts') { refreshGroupFilters(); renderContacts(); }
+  if (v === 'templates') renderTemplates();
+  if (v === 'send') { refreshGroupOptions(); updateSendStats(); }
+  if (v === 'logs') renderLogs();
+  if (v === 'settings') populateSettings();
+}
+document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+$('jobBadge').addEventListener('click', () => switchView('send'));
+
+/* ================= modals & confirm ================= */
+function openModal(id) { $(id).classList.add('show'); }
+function closeModal(id) { $(id).classList.remove('show'); }
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
+document.querySelectorAll('.modal-backdrop').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); }));
+let confirmCb = null;
+function confirmBox(msg, cb) { confirmCb = cb; $('confirmMsg').textContent = msg; openModal('modalConfirm'); }
+$('btnConfirmYes').addEventListener('click', () => { closeModal('modalConfirm'); if (confirmCb) confirmCb(); confirmCb = null; });
+
+/* ================= dashboard ================= */
+function renderDashboard() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const t0 = today.getTime();
+  $('stContacts').textContent = state.contacts.length.toLocaleString('fa-IR');
+  $('stTotal').textContent = state.log.filter(l => l.status === 'sent').length.toLocaleString('fa-IR');
+  $('stSentToday').textContent = state.log.filter(l => l.status === 'sent' && l.time >= t0).length.toLocaleString('fa-IR');
+  $('stFailedToday').textContent = state.log.filter(l => l.status === 'failed' && l.time >= t0).length.toLocaleString('fa-IR');
+  $('stBlacklist').textContent = state.blacklist.length.toLocaleString('fa-IR');
+  const provNames = { test: '🧪 حالت آزمایشی (بدون ارسال واقعی)', kavenegar: 'کاوه‌نگار', melipayamak: 'ملی‌پیامک', smsir: 'SMS.ir', twilio: 'Twilio', custom: 'وب‌هوک سفارشی' };
+  $('dashProvider').textContent = 'ارائه‌دهنده فعال: ' + provNames[state.settings.provider] +
+    (state.settings.sender ? ' — خط ارسال: ' + state.settings.sender : '') +
+    (state.settings.proxyUrl ? ' — با پروکسی' : '');
+  if (job && !job.done) {
+    $('dashJob').hidden = false;
+    $('dashJobText').textContent = job.sent + ' موفق، ' + job.failed + ' ناموفق از ' + job.items.length + ' گیرنده' + (job.paused ? ' — متوقف شده' : '');
+  } else $('dashJob').hidden = true;
+}
+$('btnDashGoSend').addEventListener('click', () => switchView('send'));
+$('qaSend').addEventListener('click', () => switchView('send'));
+$('qaAdd').addEventListener('click', () => { switchView('contacts'); openContactModal(null); });
+$('qaImport').addEventListener('click', () => { switchView('contacts'); $('csvFile').click(); });
+$('qaTemplate').addEventListener('click', () => { switchView('templates'); openTmplModal(null); });
+
+/* ================= contacts ================= */
+let contactEditingId = null;
+function refreshGroupFilters() {
+  const gs = [...new Set(state.contacts.map(c => c.group).filter(Boolean))];
+  const cur = $('contactGroupFilter').value;
+  $('contactGroupFilter').innerHTML = '<option value="">همه گروه‌ها</option>' + gs.map(g => '<option>' + esc(g) + '</option>').join('');
+  if (gs.includes(cur)) $('contactGroupFilter').value = cur;
+  $('groupList').innerHTML = gs.map(g => '<option value="' + esc(g) + '">').join('');
+}
+function refreshGroupOptions() {
+  const gs = [...new Set(state.contacts.map(c => c.group).filter(Boolean))];
+  $('sendGroup').innerHTML = '<option value="">— انتخاب گروه —</option>' + gs.map(g => '<option>' + esc(g) + '</option>').join('');
+}
+function renderContacts() {
+  const mode = $('contactListMode').value;
+  const q = $('contactSearch').value.trim().toLowerCase();
+  const gf = $('contactGroupFilter').value;
+  let list;
+  if (mode === 'blacklist') list = state.blacklist.map(p => ({ phone: p, name: (state.contacts.find(c => c.phone === p) || {}).name || '', group: '' }));
+  else {
+    list = state.contacts.filter(c => !inBlacklist(c.phone));
+    if (gf) list = list.filter(c => c.group === gf);
+  }
+  if (q) list = list.filter(c => (c.name || '').toLowerCase().includes(q) || c.phone.includes(q));
+  const tb = $('contactsBody');
+  tb.innerHTML = list.map(c =>
+    '<tr data-id="' + esc(c.phone) + '">' +
+    '<td><input type="checkbox" class="rowSel"></td>' +
+    '<td>' + esc(c.name || '—') + '</td>' +
+    '<td class="ltr">' + esc(c.phone) + '</td>' +
+    '<td>' + esc(c.group || '—') + '</td>' +
+    '<td><div class="row-actions">' +
+    (mode === 'blacklist'
+      ? '<button class="icon-btn" data-act="unblack" title="حذف از لیست سیاه">♻️</button>'
+      : '<button class="icon-btn" data-act="edit" title="ویرایش">✏️</button><button class="icon-btn" data-act="black" title="افزودن به لیست سیاه">🚫</button><button class="icon-btn" data-act="del" title="حذف">🗑️</button>') +
+    '</div></td></tr>'
+  ).join('');
+  $('contactsEmpty').hidden = list.length > 0;
+  $('contactsMeta').textContent = mode === 'blacklist'
+    ? state.blacklist.length.toLocaleString('fa-IR') + ' شماره در لیست سیاه'
+    : state.contacts.filter(c => !inBlacklist(c.phone)).length.toLocaleString('fa-IR') + ' مخاطب فعال از ' + state.contacts.length.toLocaleString('fa-IR');
+}
+$('contactSearch').addEventListener('input', renderContacts);
+$('contactGroupFilter').addEventListener('change', renderContacts);
+$('contactListMode').addEventListener('change', renderContacts);
+$('selAll').addEventListener('change', () => {
+  document.querySelectorAll('#contactsBody .rowSel').forEach(cb => cb.checked = $('selAll').checked);
+});
+$('contactsBody').addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const phone = btn.closest('tr').dataset.id;
+  const act = btn.dataset.act;
+  if (act === 'edit') { openContactModal(state.contacts.find(c => c.phone === phone)); }
+  if (act === 'del') confirmBox('مخاطب «' + phone + '» حذف شود؟', () => {
+    state.contacts = state.contacts.filter(c => c.phone !== phone); save(); renderContacts(); toast('حذف شد', 'success');
+  });
+  if (act === 'black') { if (!inBlacklist(phone)) { state.blacklist.push(phone); save(); } renderContacts(); toast('به لیست سیاه اضافه شد — در ارسال‌ها نادیده گرفته می‌شود', 'warn'); }
+  if (act === 'unblack') { state.blacklist = state.blacklist.filter(p => p !== phone); save(); renderContacts(); toast('از لیست سیاه حذف شد', 'success'); }
+});
+function openContactModal(c) {
+  contactEditingId = c ? c.phone : null;
+  $('modalContactTitle').textContent = c ? 'ویرایش مخاطب' : 'افزودن مخاطب';
+  $('mName').value = c ? (c.name || '') : '';
+  $('mPhone').value = c ? c.phone : '';
+  $('mGroup').value = c ? (c.group || '') : '';
+  refreshGroupFilters();
+  openModal('modalContact');
+  $('mName').focus();
+}
+$('btnAddContact').addEventListener('click', () => openContactModal(null));
+$('btnContactSave').addEventListener('click', () => {
+  const name = $('mName').value.trim();
+  const phone = normPhone($('mPhone').value);
+  const group = $('mGroup').value.trim();
+  if (!phone) { toast('شماره موبایل نامعتبر است (قالب 09xxxxxxxxx)', 'error'); return; }
+  const dup = state.contacts.find(c => c.phone === phone);
+  if (dup && dup.phone !== contactEditingId) { toast('این شماره از قبل موجود است', 'error'); return; }
+  if (contactEditingId && contactEditingId !== phone) state.contacts = state.contacts.filter(c => c.phone !== contactEditingId);
+  if (dup) { dup.name = name; dup.group = group; }
+  else state.contacts.push({ id: uid(), name, phone, group });
+  save(); closeModal('modalContact'); renderContacts(); toast('ذخیره شد', 'success');
+});
+$('mPhone').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnContactSave').click(); });
+
+/* bulk actions */
+function selectedPhones() {
+  return [...document.querySelectorAll('#contactsBody tr')].filter(tr => tr.querySelector('.rowSel').checked).map(tr => tr.dataset.id);
+}
+$('btnBlackSel').addEventListener('click', () => {
+  const sel = selectedPhones();
+  if (!sel.length) { toast('مخاطبی انتخاب نشده است', 'warn'); return; }
+  confirmBox(sel.length + ' شماره به لیست سیاه اضافه شود؟', () => {
+    sel.forEach(p => { if (!inBlacklist(p)) state.blacklist.push(p); });
+    save(); $('selAll').checked = false; renderContacts(); toast('انجام شد', 'success');
+  });
+});
+$('btnDelSel').addEventListener('click', () => {
+  const sel = selectedPhones();
+  if (!sel.length) { toast('مخاطبی انتخاب نشده است', 'warn'); return; }
+  confirmBox(sel.length + ' مخاطب برای همیشه حذف شود؟', () => {
+    state.contacts = state.contacts.filter(c => !sel.includes(c.phone));
+    save(); $('selAll').checked = false; renderContacts(); toast('حذف شد', 'success');
+  });
+});
+$('btnDedupe').addEventListener('click', () => {
+  const seen = new Set(); let removed = 0;
+  state.contacts = state.contacts.filter(c => {
+    if (seen.has(c.phone)) { removed++; return false; }
+    seen.add(c.phone); return true;
+  });
+  save(); renderContacts();
+  toast(removed ? removed.toLocaleString('fa-IR') + ' مورد تکراری حذف شد' : 'تکراری‌ای وجود نداشت', 'success');
+});
+
+/* CSV import/export */
+$('btnImportCsv').addEventListener('click', () => $('csvFile').click());
+$('csvFile').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { importCsv(String(reader.result)); }
+    catch (err) { toast('خواندن فایل ناموفق بود: ' + err.message, 'error'); }
+    e.target.value = '';
+  };
+  reader.readAsText(f, 'utf-8');
+});
+function importCsv(text) {
+  const rows = parseCSV(text);
+  if (!rows.length) { toast('فایل خالی است', 'error'); return; }
+  let start = 0, iName = 0, iPhone = 1, iGroup = 2;
+  const head = rows[0].map(c => c.trim().toLowerCase());
+  if (head.some(c => ['name', 'نام', 'fullname', 'نام و نام خانوادگی'].includes(c))) {
+    start = 1;
+    iName = head.findIndex(c => ['name', 'نام', 'fullname', 'نام و نام خانوادگی'].includes(c));
+    iPhone = head.findIndex(c => ['phone', 'mobile', 'tel', 'شماره', 'موبایل', 'شماره موبایل', 'موبایل ', 'تلفن'].includes(c));
+    if (iPhone < 0) iPhone = head.findIndex(c => c.includes('موبایل') || c.includes('phone') || c.includes('شماره'));
+    iGroup = head.findIndex(c => ['group', 'گروه'].includes(c));
+    if (iPhone < 0) { iPhone = 1; iName = 0; }
+  }
+  let added = 0, dup = 0, bad = 0;
+  const seen = new Set(state.contacts.map(c => c.phone));
+  for (let i = start; i < rows.length; i++) {
+    const r = rows[i];
+    const name = (r[iName] || '').trim();
+    const phone = normPhone(r[iPhone]);
+    if (!phone) { if (r.join('').trim()) bad++; continue; }
+    if (seen.has(phone)) { dup++; continue; }
+    seen.add(phone);
+    state.contacts.push({ id: uid(), name, phone, group: iGroup >= 0 ? (r[iGroup] || '').trim() : '' });
+    added++;
+  }
+  save(); renderContacts();
+  toast('ورود CSV: ' + added.toLocaleString('fa-IR') + ' افزوده، ' + dup.toLocaleString('fa-IR') + ' تکراری، ' + bad.toLocaleString('fa-IR') + ' نامعتبر', 'success', 5000);
+}
+$('btnExportCsv').addEventListener('click', () => {
+  const rows = [['name', 'phone', 'group'].join(',')].concat(
+    state.contacts.map(c => [c.name || '', c.phone, c.group || ''].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(','))
+  );
+  download('contacts.csv', rows.join('\n'));
+});
+
+/* ================= templates ================= */
+let tmplEditingId = null;
+function renderTemplates() {
+  const g = $('templatesGrid');
+  g.innerHTML = state.templates.map(t =>
+    '<div class="tmpl-card" data-id="' + t.id + '">' +
+    '<h4>📝 ' + esc(t.name) + '</h4>' +
+    '<div class="tmpl-text">' + esc(t.text) + '</div>' +
+    '<div class="row"><button class="btn small primary" data-act="use">استفاده در ارسال</button>' +
+    '<button class="btn small" data-act="edit">ویرایش</button>' +
+    '<button class="btn small danger" data-act="del">حذف</button></div></div>'
+  ).join('');
+  $('templatesEmpty').hidden = state.templates.length > 0;
+}
+$('templatesGrid').addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const id = btn.closest('.tmpl-card').dataset.id;
+  const t = state.templates.find(x => x.id === id);
+  if (!t) return;
+  if (btn.dataset.act === 'edit') openTmplModal(t);
+  if (btn.dataset.act === 'del') confirmBox('قالب «' + t.name + '» حذف شود؟', () => {
+    state.templates = state.templates.filter(x => x.id !== id); save(); renderTemplates(); toast('حذف شد', 'success');
+  });
+  if (btn.dataset.act === 'use') {
+    switchView('send');
+    $('msgMode').value = 'tmpl';
+    $('customWrap').hidden = true; $('tmplSelect').hidden = false;
+    refreshTmplSelect(); $('tmplSelect').value = id;
+    updateSendStats();
+  }
+});
+function refreshTmplSelect() {
+  $('tmplSelect').innerHTML = state.templates.map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
+}
+function openTmplModal(t) {
+  tmplEditingId = t ? t.id : null;
+  $('modalTmplTitle').textContent = t ? 'ویرایش قالب' : 'قالب جدید';
+  $('tName').value = t ? t.name : '';
+  $('tText').value = t ? t.text : '';
+  openModal('modalTmpl');
+  $('tName').focus();
+}
+$('btnAddTemplate').addEventListener('click', () => openTmplModal(null));
+$('btnTmplSave').addEventListener('click', () => {
+  const name = $('tName').value.trim();
+  const text = $('tText').value;
+  if (!name) { toast('عنوان قالب را وارد کنید', 'error'); return; }
+  if (!text.trim()) { toast('متن قالب خالی است', 'error'); return; }
+  if (tmplEditingId) {
+    const t = state.templates.find(x => x.id === tmplEditingId);
+    if (t) { t.name = name; t.text = text; }
+  } else state.templates.push({ id: uid(), name, text });
+  save(); closeModal('modalTmpl'); renderTemplates(); toast('ذخیره شد', 'success');
+});
+document.querySelectorAll('[data-var-t]').forEach(b => b.addEventListener('click', () => {
+  const t = $('tText');
+  const pos = t.selectionStart ?? t.value.length;
+  t.value = t.value.slice(0, pos) + b.dataset.varT + t.value.slice(t.selectionEnd ?? pos);
+  t.focus();
+}));
+
+/* ================= send view ================= */
+$('sendSource').addEventListener('change', () => {
+  const v = $('sendSource').value;
+  $('groupWrap').hidden = v !== 'group';
+  $('manualWrap').hidden = v !== 'manual';
+  updateSendStats();
+});
+$('sendGroup').addEventListener('change', updateSendStats);
+$('manualNumbers').addEventListener('input', updateSendStats);
+$('msgMode').addEventListener('change', () => {
+  const tmpl = $('msgMode').value === 'tmpl';
+  $('tmplSelect').hidden = !tmpl;
+  $('customWrap').hidden = tmpl;
+  if (tmpl) refreshTmplSelect();
+  updateSendStats();
+});
+$('tmplSelect').addEventListener('change', updateSendStats);
+$('msgText').addEventListener('input', updateSendStats);
+document.querySelectorAll('[data-var]').forEach(b => b.addEventListener('click', () => {
+  const t = $('msgText');
+  const pos = t.selectionStart ?? t.value.length;
+  t.value = t.value.slice(0, pos) + b.dataset.var + t.value.slice(t.selectionEnd ?? pos);
+  t.focus(); updateSendStats();
+}));
+/* rate */
+$('rateRange').addEventListener('input', () => { $('rateNum').value = $('rateRange').value; saveRate(); });
+$('rateNum').addEventListener('input', () => { $('rateRange').value = Math.min(6000, Math.max(1, +$('rateNum').value || 1)); saveRate(); });
+function saveRate() {
+  const r = Math.min(6000, Math.max(1, +$('rateNum').value || 60));
+  state.settings.ratePerMin = r;
+  $('rateLabel').textContent = r.toLocaleString('fa-IR');
+  save();
+}
+/* window */
+$('respectWindow').addEventListener('change', () => { state.settings.respectWindow = $('respectWindow').checked; save(); });
+$('winStart').addEventListener('change', () => { state.settings.windowStart = $('winStart').value; save(); });
+$('winEnd').addEventListener('change', () => { state.settings.windowEnd = $('winEnd').value; save(); });
+
+function currentText() {
+  if ($('msgMode').value === 'tmpl') {
+    const t = state.templates.find(x => x.id === $('tmplSelect').value);
+    return t ? t.text : '';
+  }
+  return $('msgText').value;
+}
+function buildRecipients() {
+  const src = $('sendSource').value;
+  let raw = [];
+  if (src === 'all') raw = state.contacts.slice();
+  else if (src === 'group') { const g = $('sendGroup').value; raw = state.contacts.filter(c => c.group === g); }
+  else {
+    $('manualNumbers').value.split(/\n+/).forEach(line => {
+      const parts = line.split(/[,،]/).map(s => s.trim()).filter(Boolean);
+      let phone = null, name = '';
+      for (const p of parts) { const n = normPhone(p); if (n) { phone = n; break; } }
+      if (phone) { const other = parts.find(p => !normPhone(p)); name = other || (state.contacts.find(c => c.phone === phone) || {}).name || ''; }
+      raw.push({ name, phone });
+    });
+  }
+  const invalid = raw.filter(c => !c.phone).map(c => (c.name || '') || '—').filter(x => x !== '—');
+  const invalidTokens = [];
+  if (src === 'manual') {
+    $('manualNumbers').value.split(/\n+/).forEach(line => {
+      const t = line.trim();
+      if (t && !normPhone(t) && !t.split(/[,،]/).some(p => normPhone(p))) invalidTokens.push(t);
+    });
+  }
+  const valid = raw.filter(c => c.phone);
+  const blackN = valid.filter(c => inBlacklist(c.phone)).length;
+  const filtered = valid.filter(c => !inBlacklist(c.phone));
+  const seen = new Set(); const dupeN = filtered.length;
+  const list = filtered.filter(c => { if (seen.has(c.phone)) return false; seen.add(c.phone); return true; });
+  return { list, invalidTokens, blackN: blackN + (dupeN - list.length) };
+}
+function updateSendStats() {
+  const b = buildRecipients();
+  const list = b.list;
+  const text = currentText();
+  $('cntChars').textContent = [...text].length.toLocaleString('fa-IR');
+  $('cntParts').textContent = text ? smsParts(text).toLocaleString('fa-IR') : '0';
+  const first = list[0];
+  $('msgPreview').textContent = text ? renderMsg(text, first || { name: '', phone: '09…' }) : '—';
+  let totalSms = 0;
+  if (text) list.forEach(c => totalSms += smsParts(renderMsg(text, c)));
+  $('statRecipients').textContent = list.length.toLocaleString('fa-IR');
+  $('statExcluded').textContent = b.blackN.toLocaleString('fa-IR');
+  $('statTotalSms').textContent = totalSms.toLocaleString('fa-IR');
+  const rate = Math.max(1, state.settings.ratePerMin);
+  const mins = list.length / rate;
+  $('statEstTime').textContent = list.length ? (mins < 1 ? Math.round(mins * 60) + ' ثانیه' : mins < 60 ? Math.round(mins) + ' دقیقه' : (mins / 60).toFixed(1) + ' ساعت') : '—';
+  const price = +state.settings.pricePerSms || 0;
+  $('statCost').textContent = price > 0 ? (totalSms * price).toLocaleString('fa-IR') + ' تومان' : '—';
+  $('recipientInfo').textContent = 'شماره‌های موجود در لیست سیاه و شماره‌های تکراری به‌صورت خودکار حذف می‌شوند؛ شماره‌های نامعتبر ارسال نمی‌شوند.';
+  const iw = $('invalidWarn');
+  if (b.invalidTokens.length) {
+    iw.hidden = false;
+    iw.innerHTML = '<div class="notice warn">⚠️ ' + b.invalidTokens.length.toLocaleString('fa-IR') + ' خط نامعتبر نادیده گرفته می‌شود: ' + esc(b.invalidTokens.slice(0, 6).join(' ، ')) + (b.invalidTokens.length > 6 ? ' …' : '') + '</div>';
+  } else iw.hidden = true;
+}
+
+/* ================= providers ================= */
+function maybeProxy(url) {
+  const p = (state.settings.proxyUrl || '').trim();
+  return p ? p + (p.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(url) : url;
+}
+async function fetchT(url, opts = {}, ms = 20000) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: c.signal }); }
+  finally { clearTimeout(t); }
+}
+function errText(e) {
+  if (e && e.name === 'AbortError') return 'مهلت پاسخ تمام شد (timeout)';
+  if (e instanceof TypeError) return 'خطای شبکه/CORS — در صورت نیاز پروکسی را در تنظیمات فعال کنید';
+  return (e && e.message) || 'خطای ناشناخته';
+}
+async function sendViaProvider(item) {
+  const s = state.settings;
+  try {
+    if (s.provider === 'test') {
+      await sleep(250 + Math.random() * 450);
+      return Math.random() < 0.92 ? { ok: true, id: 'TEST-' + uid().toUpperCase() } : { ok: false, error: 'شبیه‌سازی: خطای تصادفی' };
+    }
+    if (s.provider === 'kavenegar') {
+      if (!s.apiKey) return { ok: false, error: 'کلید API تنظیم نشده است' };
+      let url = 'https://api.kavenegar.com/v1/' + encodeURIComponent(s.apiKey) + '/sms/send.json?receptor=' + item.phone + '&message=' + encodeURIComponent(item.text);
+      if (s.sender) url += '&sender=' + encodeURIComponent(s.sender);
+      const r = await fetchT(maybeProxy(url));
+      const j = await r.json().catch(() => null);
+      if (j && j.return && j.return.status === 200) return { ok: true, id: String((j.entries && j.entries[0] && j.entries[0].messageid) || '') };
+      return { ok: false, error: (j && j.return && j.return.message) || ('HTTP ' + r.status) };
+    }
+    if (s.provider === 'melipayamak') {
+      if (!s.apiKey || !s.apiSecret) return { ok: false, error: 'نام کاربری/رمز تنظیم نشده است' };
+      const r = await fetchT(maybeProxy('https://rest.payamak-panel.com/api/SendSMS/SendSMS'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: s.apiKey, password: s.apiSecret, to: item.phone, from: s.sender, text: item.text })
+      });
+      const j = await r.json().catch(() => null);
+      if (j && j.RetStatus === 1) return { ok: true, id: String(j.Value || '') };
+      return { ok: false, error: (j && (j.StrRetStatus || j.RetStatus)) || ('HTTP ' + r.status) };
+    }
+    if (s.provider === 'smsir') {
+      if (!s.apiKey) return { ok: false, error: 'کلید API تنظیم نشده است' };
+      if (!s.sender) return { ok: false, error: 'شماره خط (LineNumber) تنظیم نشده است' };
+      const r = await fetchT(maybeProxy('https://api.sms.ir/v1/send/bulk'), {
+        method: 'POST', headers: { 'x-api-key': s.apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lineNumber: s.sender, messageText: item.text, mobiles: [item.phone] })
+      });
+      const j = await r.json().catch(() => null);
+      if (j && (j.status === 1 || (j.data && j.data.status === 1))) return { ok: true, id: String((j.data && j.data.messageId) || '') };
+      return { ok: false, error: (j && (j.message || j.errorMessage)) || ('HTTP ' + r.status) };
+    }
+    if (s.provider === 'twilio') {
+      if (!s.accountSid || !s.apiSecret) return { ok: false, error: 'Account SID / Auth Token تنظیم نشده است' };
+      const r = await fetchT(maybeProxy('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(s.accountSid) + '/Messages.json'), {
+        method: 'POST',
+        headers: { 'Authorization': 'Basic ' + btoa(s.accountSid + ':' + s.apiSecret), 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ To: item.phone, From: s.sender, Body: item.text }).toString()
+      });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.sid) return { ok: true, id: j.sid };
+      return { ok: false, error: (j && j.message) || ('HTTP ' + r.status) };
+    }
+    if (s.provider === 'custom') {
+      if (!s.customUrl) return { ok: false, error: 'آدرس وب‌هوک تنظیم نشده است' };
+      let url = s.customUrl.replace('{phone}', encodeURIComponent(item.phone)).replace('{message}', encodeURIComponent(item.text)).replace('{sender}', encodeURIComponent(s.sender || ''));
+      const opts = s.customMethod === 'POST'
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: item.phone, message: item.text, sender: s.sender || '' }) }
+        : {};
+      const r = await fetchT(maybeProxy(url), opts);
+      if (r.ok) return { ok: true, id: '' };
+      return { ok: false, error: 'HTTP ' + r.status };
+    }
+    return { ok: false, error: 'ارائه‌دهنده شناخته نشده' };
+  } catch (e) { return { ok: false, error: errText(e) }; }
+}
+
+/* test send */
+$('btnTestSend').addEventListener('click', async () => {
+  const phone = normPhone($('testNum').value);
+  if (!phone) { toast('شماره آزمایشی نامعتبر است', 'error'); return; }
+  const btn = $('btnTestSend');
+  btn.disabled = true; btn.textContent = '⏳ در حال ارسال…';
+  const res = await sendViaProvider({ phone, name: 'آزمایش', text: 'پیام آزمایشی از «پیام‌رسان انبوه» — اتصال به پنل سالم است. ✅' });
+  btn.disabled = false; btn.textContent = '🧪 ارسال آزمایشی';
+  if (res.ok) toast('✅ ارسال آزمایشی موفق بود' + (res.id ? ' (کد: ' + res.id + ')' : ''), 'success', 5000);
+  else toast('❌ ناموفق: ' + res.error, 'error', 6000);
+  state.log.push({ id: uid(), time: Date.now(), phone, name: '(آزمایشی)', text: 'پیام آزمایشی', status: res.ok ? 'sent' : 'failed', error: res.error || '', msgId: res.id || '' });
+  save();
+});
+
+/* ================= queue engine ================= */
+let job = null;
+function inSendWindow() {
+  const s = state.settings;
+  const [sh, sm] = (s.windowStart || '00:00').split(':').map(Number);
+  const [eh, em] = (s.windowEnd || '23:59').split(':').map(Number);
+  const n = new Date();
+  const now = n.getHours() * 60 + n.getMinutes();
+  const start = sh * 60 + sm, end = eh * 60 + em;
+  return start <= end ? (now >= start && now <= end) : (now >= start || now <= end);
+}
+function pushRecent(line, cls) {
+  job.recent.push({ line, cls });
+  if (job.recent.length > 6) job.recent.shift();
+  $('progRecent').innerHTML = job.recent.map(r => '<div class="rline ' + r.cls + '">' + esc(r.line) + '</div>').join('');
+}
+$('btnStart').addEventListener('click', () => {
+  if (job && !job.done) { toast('یک ارسال در جریان است', 'warn'); return; }
+  const text = currentText().trim();
+  if (!text) { toast('متن پیام خالی است', 'error'); return; }
+  const b = buildRecipients();
+  if (!b.list.length) { toast('گیرنده‌ای برای ارسال یافت نشد', 'error'); return; }
+  const items = b.list.map(c => ({ phone: c.phone, name: c.name || '', text: renderMsg(text, c) }));
+  $('progCard').hidden = false;
+  $('progRecent').innerHTML = '';
+  startJob(items);
+});
+function startJob(items) {
+  job = { items, idx: 0, paused: false, cancelled: false, done: false, startedAt: Date.now(), sent: 0, failed: 0, waitingWindow: false, recent: [], timer: null, current: null };
+  $('btnStart').disabled = true; $('btnPause').disabled = false; $('btnResume').disabled = true; $('btnCancel').disabled = false;
+  androidKeepScreen(true);
+  toast('🚀 ارسال آغاز شد برای ' + items.length.toLocaleString('fa-IR') + ' گیرنده', 'success');
+  pushRecent('شروع ارسال ' + items.length.toLocaleString('fa-IR') + ' پیام', 'wait');
+  tick();
+}
+async function tick() {
+  if (!job || job.cancelled || job.done) return;
+  if (job.paused) { job.timer = setTimeout(tick, 500); return; }
+  const s = state.settings;
+  if (s.respectWindow && !inSendWindow()) {
+    if (!job.waitingWindow) {
+      job.waitingWindow = true;
+      pushRecent('⏳ خارج از بازه مجاز (' + s.windowStart + ' تا ' + s.windowEnd + ') — در انتظار', 'wait');
+      updateJobUI();
+    }
+    job.timer = setTimeout(tick, 20000);
+    return;
+  }
+  job.waitingWindow = false;
+  const item = job.items[job.idx];
+  job.current = item;
+  updateJobUI();
+  let res = { ok: false, error: '' };
+  for (let attempt = 0; attempt <= 2; attempt++) {
+    res = await sendViaProvider(item);
+    if (res.ok || job.cancelled) break;
+    if (attempt < 2) await sleep(1500 * (attempt + 1));
+  }
+  const entry = { id: uid(), time: Date.now(), phone: item.phone, name: item.name, text: item.text, status: res.ok ? 'sent' : 'failed', error: res.error || '', msgId: res.id || '' };
+  state.log.push(entry);
+  if (state.log.length > 5000) state.log = state.log.slice(-5000);
+  save();
+  if (res.ok) { job.sent++; pushRecent('✓ ' + item.phone + (item.name ? ' — ' + item.name : ''), 'ok'); }
+  else { job.failed++; pushRecent('✗ ' + item.phone + ' — ' + (res.error || 'ناموفق'), 'err'); }
+  job.idx++; job.current = null;
+  if (job.idx >= job.items.length) { finishJob(); return; }
+  updateJobUI();
+  const delay = Math.max(30, Math.round(60000 / Math.max(1, state.settings.ratePerMin)));
+  job.timer = setTimeout(tick, delay);
+}
+function finishJob() {
+  job.done = true;
+  androidKeepScreen(false);
+  updateJobUI();
+  pushRecent('🏁 پایان: ' + job.sent + ' موفق، ' + job.failed + ' ناموفق', job.failed ? 'wait' : 'ok');
+  $('btnStart').disabled = false; $('btnPause').disabled = true; $('btnResume').disabled = true; $('btnCancel').disabled = true;
+  toast('🏁 ارسال تمام شد: ' + job.sent + ' موفق، ' + job.failed + ' ناموفق', job.failed ? 'warn' : 'success', 6000);
+  renderDashboard();
+}
+function cancelJob() {
+  if (!job || job.done) return;
+  job.cancelled = true;
+  clearTimeout(job.timer);
+  job.done = true;
+  androidKeepScreen(false);
+  updateJobUI();
+  pushRecent('⏹ ارسال توسط کاربر لغو شد (' + job.idx + ' از ' + job.items.length + ' انجام شد)', 'err');
+  $('btnStart').disabled = false; $('btnPause').disabled = true; $('btnResume').disabled = true; $('btnCancel').disabled = true;
+  toast('ارسال لغو شد', 'warn');
+  renderDashboard();
+}
+$('btnPause').addEventListener('click', () => { if (job && !job.done) { job.paused = true; $('btnPause').disabled = true; $('btnResume').disabled = false; updateJobUI(); } });
+$('btnResume').addEventListener('click', () => { if (job && !job.done) { job.paused = false; $('btnPause').disabled = false; $('btnResume').disabled = true; updateJobUI(); } });
+$('btnCancel').addEventListener('click', () => confirmBox('ارسال لغو شود؟ پیام‌های ارسال‌نشده ادامه نمی‌یابند.', cancelJob));
+$('btnCloseProg').addEventListener('click', () => { $('progCard').hidden = true; });
+function updateJobUI() {
+  if (!job) return;
+  const total = job.items.length;
+  const pct = total ? Math.round((job.idx / total) * 100) : 0;
+  $('pbarFill').style.width = pct + '%';
+  $('progSent').textContent = job.sent.toLocaleString('fa-IR');
+  $('progFailed').textContent = job.failed.toLocaleString('fa-IR');
+  const elapsed = Date.now() - job.startedAt;
+  $('progElapsed').textContent = fmtDur(elapsed);
+  const remainingItems = total - job.idx;
+  const perMsg = job.idx > 0 ? elapsed / job.idx : 60000 / Math.max(1, state.settings.ratePerMin);
+  $('progRemaining').textContent = job.done ? 'پایان' : fmtDur(remainingItems * perMsg);
+  let label = pct + '٪ — ' + job.idx.toLocaleString('fa-IR') + ' از ' + total.toLocaleString('fa-IR');
+  if (job.waitingWindow) label += ' — ⏳ در انتظار بازهٔ مجاز ارسال';
+  else if (job.paused) label += ' — ⏸ متوقف شده';
+  else if (job.current) label += ' — در حال ارسال به ' + job.current.phone;
+  $('progLabel').textContent = label;
+  if (job && !job.done) {
+    $('jobBadge').style.display = 'inline-block';
+    $('jobBadge').textContent = '🚀 ' + job.idx.toLocaleString('fa-IR') + '/' + total.toLocaleString('fa-IR') + (job.paused ? ' ⏸' : '');
+  } else $('jobBadge').style.display = 'none';
+}
+window.addEventListener('beforeunload', e => {
+  if (job && !job.done) { e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ================= logs ================= */
+function renderLogs() {
+  const st = $('logStatus').value;
+  const q = $('logSearch').value.trim().toLowerCase();
+  let list = state.log.slice().reverse();
+  if (st) list = list.filter(l => l.status === st);
+  if (q) list = list.filter(l => l.phone.includes(q) || (l.name || '').toLowerCase().includes(q));
+  list = list.slice(0, 400);
+  $('logBody').innerHTML = list.map(l =>
+    '<tr><td class="muted" style="white-space:nowrap">' + fmtDateTime(l.time) + '</td>' +
+    '<td class="ltr">' + esc(l.phone) + '</td>' +
+    '<td>' + esc(l.name || '—') + '</td>' +
+    '<td><span class="badge ' + (l.status === 'sent' ? 'sent' : 'failed') + '">' + (l.status === 'sent' ? 'موفق' : 'ناموفق') + '</span></td>' +
+    '<td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="' + esc(l.text) + '">' + esc(l.text.slice(0, 60)) + '</td>' +
+    '<td class="muted" style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="' + esc(l.error) + '">' + esc(l.error || '—') + '</td></tr>'
+  ).join('');
+  $('logEmpty').hidden = list.length > 0;
+  $('logMeta').textContent = state.log.length.toLocaleString('fa-IR') + ' رکورد (نمایش ۴۰۰ مورد آخر)';
+}
+$('logStatus').addEventListener('change', renderLogs);
+$('logSearch').addEventListener('input', renderLogs);
+$('btnExportLogs').addEventListener('click', () => {
+  const rows = [['time', 'phone', 'name', 'status', 'error', 'message'].join(',')].concat(
+    state.log.map(l => [fmtDateTime(l.time), l.phone, l.name || '', l.status === 'sent' ? 'موفق' : 'ناموفق', l.error || '', l.text || '']
+      .map(v => '"' + String(v).replace(/"/g, '""') + '"').join(','))
+  );
+  download('sms-report.csv', rows.join('\n'));
+});
+$('btnClearLogs').addEventListener('click', () => confirmBox('همه گزارش‌های ارسال پاک شوند؟', () => {
+  state.log = []; save(); renderLogs(); toast('گزارش‌ها پاک شد', 'success');
+}));
+
+/* ================= settings ================= */
+function populateSettings() {
+  $('setProvider').value = state.settings.provider;
+  $('apiKey').value = state.settings.apiKey;
+  $('apiSecret').value = state.settings.apiSecret;
+  $('accountSid').value = state.settings.accountSid;
+  $('sender').value = state.settings.sender;
+  $('customUrl').value = state.settings.customUrl;
+  $('customMethod').value = state.settings.customMethod;
+  $('proxyUrl').value = state.settings.proxyUrl;
+  $('pricePerSms').value = state.settings.pricePerSms;
+  refreshProvRows();
+}
+function refreshProvRows() {
+  const p = state.settings.provider;
+  document.querySelectorAll('[data-prov]').forEach(el => {
+    el.hidden = !el.dataset.prov.split(' ').includes(p);
+  });
+  $('apiKeyLabel').textContent = p === 'melipayamak' ? 'نام کاربری پنل' : p === 'twilio' ? 'Account SID (در فیلد بعدی) و اینجا کلید اصلی' : 'کلید API';
+  $('apiSecretLabel').textContent = p === 'melipayamak' ? 'رمز عبور پنل' : 'Auth Token';
+}
+$('setProvider').addEventListener('change', () => { state.settings.provider = $('setProvider').value; save(); refreshProvRows(); renderDashboard(); });
+$('btnSaveSettings').addEventListener('click', () => {
+  const s = state.settings;
+  s.apiKey = $('apiKey').value.trim();
+  s.apiSecret = $('apiSecret').value.trim();
+  s.accountSid = $('accountSid').value.trim();
+  s.sender = $('sender').value.trim();
+  s.customUrl = $('customUrl').value.trim();
+  s.customMethod = $('customMethod').value;
+  s.proxyUrl = $('proxyUrl').value.trim();
+  s.pricePerSms = +$('pricePerSms').value || 0;
+  save(); renderDashboard();
+  toast('تنظیمات ذخیره شد', 'success');
+});
+$('btnResetAll').addEventListener('click', () => confirmBox('همه داده‌ها (مخاطبین، قالب‌ها، گزارش‌ها، تنظیمات) برای همیشه حذف شوند؟', () => {
+  localStorage.removeItem(LS_KEY);
+  state = defaults();
+  save();
+  populateSettings();
+  refreshGroupFilters(); renderContacts(); renderTemplates(); renderLogs(); renderDashboard();
+  toast('همه داده‌ها پاک شد', 'success');
+}));
+
+/* ================= theme ================= */
+const THEME_KEY = 'bulkSmsTheme';
+function applyTheme() {
+  const t = localStorage.getItem(THEME_KEY) || '';
+  document.documentElement.dataset.theme = t;
+  $('themeToggle').textContent = t === 'dark' ? '☀️' : '🌙';
+}
+$('themeToggle').addEventListener('click', () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? '' : 'dark';
+  localStorage.setItem(THEME_KEY, t);
+  applyTheme();
+});
+applyTheme();
+
+/* ================= init ================= */
+saveRate();
+refreshGroupFilters();
+renderDashboard();
+renderContacts();
+renderTemplates();
+updateSendStats();
+</script>
+</body>
+</html>
