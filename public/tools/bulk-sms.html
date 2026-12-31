@@ -415,8 +415,8 @@ details pre{direction:ltr; text-align:left; background:#0f172a; color:#e2e8f0; p
         </div>
         <div class="field">
           <label>آدرس پروکسی (اختیاری — در صورت خطای CORS)</label>
-          <input type="text" id="proxyUrl" placeholder="مثلاً http://localhost:8787" style="max-width:420px" dir="ltr">
-          <p class="muted">بخشی از APIهای پیامک اجازهٔ فراخوانی مستقیم از مرورگر (CORS) را نمی‌دهند. یک پروکسی سبک بسازید (کد آماده در تب «راهنما») و آدرسش را اینجا وارد کنید. برنامه درخواست را به صورت <span class="kbd">proxy?url=...</span> می‌فرستد و پروکسی باید کل درخواست را به مقصد بازارسال کند.</p>
+          <input type="text" id="proxyUrl" placeholder="خالی بگذارید — پروکسی داخلی فعال است" style="max-width:420px" dir="ltr">
+          <p class="muted">✅ <b>از پیام ۵۷ نیازی به راه‌اندازی پروکسی نیست:</b> برای کاوه‌نگار، ملی‌پیامک، SMS.ir و Twilio درخواست‌ها به‌صورت خودکار از پروکسی داخلی همین هاست (<span class="kbd">/api/tools/sms-proxy</span>) از سمت سرور فرستاده می‌شوند و مشکل CORS برطرف است. این فیلد فقط برای «وب‌هوک سفارشی» است — اگر آدرس وب‌هوک شما CORS ندارد، یک پروکسی سبک بسازید (کد آماده در تب «راهنما») و آدرسش را اینجا وارد کنید.</p>
         </div>
         <div class="field">
           <label>قیمت هر پارت پیامک (تومان — برای تخمین هزینه؛ ۰ = غیرفعال)</label>
@@ -458,7 +458,8 @@ details pre{direction:ltr; text-align:left; background:#0f172a; color:#e2e8f0; p
       <details>
         <summary>🌐 خطای CORS و ساخت پروکسی سبک</summary>
         <div style="margin-top:10px; font-size:13.5px">
-          <p>چون این برنامه کاملاً مرورگری است، برخی APIها درخواست مستقیم را با خطای CORS رد می‌کنند (خطا در گزارش به شکل «خطای شبکه/CORS» ثبت می‌شود). راه‌حل: روی رایانه یا سرور خودتان این پروکسی کوچک Node.js را اجرا کنید و آدرس <span class="kbd">http://localhost:8787</span> را در تنظیمات وارد کنید:</p>
+          <p><b>✅ پنل‌های رسمی (کاوه‌نگار/ملی‌پیامک/SMS.ir/Twilio):</b> از پیام ۵۷ پروکسی داخلی سایت (<span class="kbd">/api/tools/sms-proxy</span>) به‌طور خودکار استفاده می‌شود — هیچ کاری لازم نیست و خطای CORS نمی‌گیرید. اگر باز هم خطای اتصال دیدید، معمولاً یعنی کلید API یا شمارهٔ خط اشتباه است؛ پیام خطای دقیق در گزارش‌ها ثبت می‌شود.</p>
+          <p><b>فقط برای وب‌هوک سفارشی:</b> چون آدرس وب‌هوک دلخواه است، ممکن است خودش CORS نداشته باشد. در آن صورت روی رایانه یا سرور خودتان این پروکسی کوچک Node.js را اجرا کنید و آدرس <span class="kbd">http://localhost:8787</span> را در تنظیمات وارد کنید:</p>
 <pre>// proxy.js — اجرا: node proxy.js
 const http = require('http');
 const https = require('https');
@@ -682,7 +683,8 @@ function renderDashboard() {
   const provNames = { test: '🧪 حالت آزمایشی (بدون ارسال واقعی)', kavenegar: 'کاوه‌نگار', melipayamak: 'ملی‌پیامک', smsir: 'SMS.ir', twilio: 'Twilio', custom: 'وب‌هوک سفارشی' };
   $('dashProvider').textContent = 'ارائه‌دهنده فعال: ' + provNames[state.settings.provider] +
     (state.settings.sender ? ' — خط ارسال: ' + state.settings.sender : '') +
-    (state.settings.proxyUrl ? ' — با پروکسی' : '');
+    (state.settings.provider === 'test' ? '' : ' — ارسال واقعی از طریق پروکسی داخلی سایت ✅') +
+    (state.settings.proxyUrl ? ' — با پروکسی دستی' : '');
   if (job && !job.done) {
     $('dashJob').hidden = false;
     $('dashJobText').textContent = job.sent + ' موفق، ' + job.failed + ' ناموفق از ' + job.items.length + ' گیرنده' + (job.paused ? ' — متوقف شده' : '');
@@ -1020,9 +1022,17 @@ function updateSendStats() {
 }
 
 /* ================= providers ================= */
+/* پیام ۵۷: پروکسی داخلی همان هاست — پنل‌های رسمی API مرورگری را با CORS رد می‌کنند؛
+   درخواست به /api/tools/sms-proxy سپرده می‌شود تا از سرور ارسال شود (بدون نیاز به هیچ راه‌اندازی). */
+var PROXY_HOSTS = ['api.kavenegar.com', 'rest.payamak-panel.com', 'api.sms.ir', 'api.twilio.com'];
 function maybeProxy(url) {
-  const p = (state.settings.proxyUrl || '').trim();
-  return p ? p + (p.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(url) : url;
+  var p = (state.settings.proxyUrl || '').trim();
+  if (p) return p + (p.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(url); // پروکسی دستی کاربر
+  try {
+    var h = new URL(url).host;
+    if (PROXY_HOSTS.indexOf(h) !== -1) return '/api/tools/sms-proxy?url=' + encodeURIComponent(url);
+  } catch (e) { /* نشانی خراب — همان url برمی‌گردد و خطای همیشگی ثبت می‌شود */ }
+  return url;
 }
 async function fetchT(url, opts = {}, ms = 20000) {
   const c = new AbortController();
@@ -1032,7 +1042,7 @@ async function fetchT(url, opts = {}, ms = 20000) {
 }
 function errText(e) {
   if (e && e.name === 'AbortError') return 'مهلت پاسخ تمام شد (timeout)';
-  if (e instanceof TypeError) return 'خطای شبکه/CORS — در صورت نیاز پروکسی را در تنظیمات فعال کنید';
+  if (e instanceof TypeError) return 'خطای شبکه/CORS — برای پنل‌های رسمی، پروکسی داخلی به‌صورت خودکار فعال است؛ اگر «وب‌هوک سفارشی» دارید، پروکسی را در تنظیمات وارد کنید';
   return (e && e.message) || 'خطای ناشناخته';
 }
 async function sendViaProvider(item) {
