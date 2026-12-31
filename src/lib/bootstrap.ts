@@ -12,6 +12,7 @@ import { PRICE_AUDIT_14051001_ITEMS } from '@/lib/priceaudit-14051001';
 import { PRICE_AUDIT_14051001B_ITEMS } from '@/lib/priceaudit-14051001b';
 import { SERVICE_RATE_REFRESH_14051008_ITEMS, SERVICE_DETAIL_REFRESH_14051008_ITEMS } from '@/lib/priceaudit-services-sanjag-14051008';
 import { SERVICE_REGROUP_14051009 } from '@/lib/catalog-regroup-14051009';
+import { PC_REPAIR_CATEGORY, PC_REPAIR_DEACTIVATED_KEYS, PC_REPAIR_SERVICES } from '@/lib/catalog-pc-category-14051010';
 import { stockQtyForProduct, warehouseNameForCategory } from '@/lib/catalog1405-stock';
 
 let done = false;
@@ -627,6 +628,77 @@ export async function ensureBootstrap(): Promise<void> {
     if (s.VERSION !== 'v1.7.2') await setSetting('VERSION', 'v1.7.2'); // پیام ۵۰دوم — تکمیل استعلام‌های انبار بدون موجودی
     if (s.VERSION !== 'v1.8.0') await setSetting('VERSION', 'v1.8.0'); // پیام ۵۱ — پرداخت فقط واقعی + پنل امنیت + اعلان پنل‌ها + رفع باگ‌های پروداکشن
     if (s.VERSION !== 'v1.9.0') await setSetting('VERSION', 'v1.9.0'); // پیام ۵۲ — شعارها + بلوک معرف و دانلود پنل‌ها + مسیر /join + قاعدهٔ ارزان‌ترین فروشنده − ۱٬۰۰۰ تومان + قیمت روز روی استعلام + سئو
+
+    // ۱۳) پیام ۵۴ (۱۴۰۵/۱۰/۱۰) — «تعمیر کامپیوتر» دسته است، نه خدمت
+    //    دستور مالک: «درست تقسیم بندی کن: تعمیر کامپیوتر، یک دسته می‌باشد، نه یک خدمت.
+    //    (بر روی آن شماره گذاری نکن.)»
+    //    • t1405-s380 («تعمیر کامپیوتر» — ۳۳ ریزجزئیات سنجاق) و t1405-s063 («تعمیر کامپیوتر و
+    //      سخت‌افزار» — ۱۳ ریزجزئیات تعرفهٔ پایه) به‌عنوان کارت خدمت غیرفعال می‌شوند؛
+    //    • ۳۶ خدمت مستقل (ردیف‌های همان صفحات، بدون شماره‌گذاری) زیر دستهٔ «تعمیر کامپیوتر» ساخته
+    //      می‌شوند — دستهٔ جدید خودکار در چیپ‌های میز خدمات می‌نشیند؛
+    //    • گارد هر-بوت: اگر مسیر ورودات/کاتالوگ‌ ایمپورت دوباره s380/s063 را فعال کند، همان‌جا خاموش
+    //      می‌شود (الگوی OWN_EMPTY_MODE — مقاوم به seed). ریزجزئیات و سفارش‌های قبلی دست‌نخورده.
+    {
+      const pcOff = await db.service.updateMany({
+        where: { key: { in: [...PC_REPAIR_DEACTIVATED_KEYS] }, active: true },
+        data: { active: false },
+      });
+      if (pcOff.count > 0) {
+        await db.activityLog.create({
+          data: {
+            actor: 'SYSTEM',
+            action: 'پیام ۵۴ — کارت‌های خدمت «تعمیر کامپیوتر» خاموش شد (گارد هر-بوت)',
+            detail: `${pcOff.count} خدمت غیرفعال شد | محتوا به دستهٔ «تعمیر کامپیوتر» با ${PC_REPAIR_SERVICES.length} خدمت مستقل منتقل شده است`,
+          },
+        }).catch(() => undefined);
+      }
+      if (s.PC_REPAIR_CATEGORY_14051010 !== '1') {
+        let pcUpdated = 0;
+        for (const p of PC_REPAIR_SERVICES) {
+          await db.service.upsert({
+            where: { key: p.key },
+            update: {
+              nameFa: p.nameFa,
+              nameEn: p.nameEn,
+              descFa: p.descFa,
+              descEn: p.descEn,
+              baseRate: p.baseRate,
+              category: PC_REPAIR_CATEGORY,
+              subcategory: '',
+              sortOrder: p.sortOrder,
+              active: true,
+              updatedAt: new Date(),
+            },
+            create: {
+              key: p.key,
+              nameFa: p.nameFa,
+              nameEn: p.nameEn,
+              descFa: p.descFa,
+              descEn: p.descEn,
+              icon: 'cpu',
+              baseRate: p.baseRate,
+              remoteCapable: false,
+              isMisc: false,
+              category: PC_REPAIR_CATEGORY,
+              subcategory: '',
+              sortOrder: p.sortOrder,
+              edition: 'IRAN',
+              currency: 'IRT',
+            },
+          });
+          pcUpdated += 1;
+        }
+        await setSetting('PC_REPAIR_CATEGORY_14051010', '1');
+        await db.activityLog.create({
+          data: {
+            actor: 'SYSTEM',
+            action: 'پیام ۵۴ — «تعمیر کامپیوتر» دسته شد، نه خدمت',
+            detail: `${pcUpdated} خدمت مستقل زیر دستهٔ «تعمیر کامپیوتر» ساخته شد | کارت‌های t1405-s380 و t1405-s063 غیرفعال | نام‌ها بدون شماره‌گذاری | نرخ‌ها: سنجاق دی ۱۴۰۵ + تعرفهٔ ۱۴۰۵/۹/۲۴ — دست‌نخورده`,
+          },
+        }).catch(() => undefined);
+      }
+    }
+    if (s.VERSION !== 'v1.9.1') await setSetting('VERSION', 'v1.9.1'); // پیام ۵۴ — تعمیر کامپیوتر دسته شد + حذف نشان‌های اعتماد «در حال دریافت» + حذف کامل شمارندهٔ تعداد
 
     done = true;
   } catch {

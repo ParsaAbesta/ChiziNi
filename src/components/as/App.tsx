@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ThemeProvider } from 'next-themes';
-import { Zap, Moon, Sun, Languages, Menu, X, MoreHorizontal, Globe2, ShoppingBag, Sparkles, FileText, ChevronRight, ShieldCheck, BadgeCheck } from 'lucide-react';
+import { Zap, Moon, Sun, Languages, Menu, X, MoreHorizontal, Globe2, ShoppingBag, Sparkles, FileText, ChevronRight } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useAs, type View } from './store';
 import { t } from './i18n';
@@ -24,7 +24,6 @@ import Hamkar from './Hamkar'; // v1.0.1 — پنل همکار/معرف
 import GetAppButton from './GetApp';
 import PartnerStores from './PartnerStores'; // پیام ۴۳ — ثبت فروشگاه همکار (مانند ترب)
 import Trust from './Trust'; // پیام ۴۳ — نمادها و اعتماد (اینماد و…)
-import { Badge } from '@/components/ui/badge';
 import { MIZKALA_PUBLIC_ENABLE, OWN_PUBLIC_ENABLE } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -323,26 +322,9 @@ function Footer() {
           <p className="text-xs text-muted-foreground/70 mt-2">{t('footerLangs', lang)}</p>
         </div>
       </div>
-      {/* پیام ۴۳ (۱۴۰۵/۱۰/۰۶): نمادها و اعتماد — اینماد و ساماندهی در حال دریافت؛ بدون نمایش نماد جعلی */}
+      {/* پیام ۵۴ (دستور مالک): نشان‌های اعتمادِ «در حال دریافت» حذف شد — از ابتدا هم نماد جعلی نمایش داده نمی‌شد */}
       <div className="mx-auto max-w-6xl px-4 pb-6">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold text-muted-foreground">{t('trustTitle', lang)}:</span>
-          <button
-            onClick={() => setView('trust')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {t('trustInamad', lang)}
-            <Badge variant="outline" className="h-4 border-amber-500/50 px-1 text-[9px]">{t('trustInamadState', lang)}</Badge>
-          </button>
-          <button
-            onClick={() => setView('trust')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
-          >
-            <BadgeCheck className="h-3.5 w-3.5" />
-            {t('trustSamandehi', lang)}
-            <Badge variant="outline" className="h-4 border-sky-500/50 px-1 text-[9px]">{t('trustInamadState', lang)}</Badge>
-          </button>
           <button onClick={() => setView('stores')} className="text-[11px] font-bold text-primary hover:underline">{t('navStores', lang)}</button>
         </div>
       </div>

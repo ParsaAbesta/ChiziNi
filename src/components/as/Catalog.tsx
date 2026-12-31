@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { BadgeCheck, CircleDollarSign, HandHeart, Share2, Minus, Plus, BookOpen, ShoppingCart, Loader2, RemoteCorner, Search, Sparkles } from './icons';
+import { BadgeCheck, CircleDollarSign, HandHeart, Share2, Plus, BookOpen, ShoppingCart, Loader2, RemoteCorner, Search, Sparkles } from './icons';
 // پیام ۳۳: آیکون‌های گرید دسته‌ها به سبک گرید خدمات — انواع خدمات با آیکون و شمارنده
 // پیام ۴۷: آیکون تخصصی هر یک از ۱۶ دستهٔ واقعی میز خدمات (Car، Camera، PartyPopper، Megaphone، Clock)
 import { Briefcase, Building2, Camera, Car, GraduationCap, HeartPulse, Home, Laptop, LayoutGrid, Megaphone, Paintbrush, PartyPopper, PawPrint, Scissors, ShieldCheck, Smartphone, Truck, Wrench, Droplets, Package as PackageIcon } from 'lucide-react';
@@ -475,7 +475,7 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
           </div>
         </div>
 
-        {/* ریز جزئیات — تیک + تعداد + قیمت */}
+        {/* ریز جزئیات — تیک + قیمت (پیام ۵۴: شمارندهٔ تعداد ردیف‌ها هم حذف شد — هیچ شمارنده‌ای روی کارت نمی‌ماند) */}
         {details.length > 0 && (
           <div className="rounded-xl border border-primary/25">
             <button
@@ -510,17 +510,6 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
                         <span className="shrink-0 text-[11px] font-bold text-primary ltr-num" dir="ltr">
                           {money(d.price, lang)}{cur}
                         </span>
-                        {qty > 0 && (
-                          <div className="flex shrink-0 items-center gap-0.5 rounded-md border p-0.5">
-                            <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => toggleDetail(d.id, false)} aria-label="minus">
-                              <Minus className="h-3 w-3" />
-                            </Button>
-                            <span className="w-4 text-center text-[11px] font-bold">{faDigits(qty)}</span>
-                            <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => setSel((p) => ({ ...p, [d.id]: Math.min(99, qty + 1) }))} aria-label="plus">
-                              <Plus className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        )}
                       </div>
                     );
                   })}

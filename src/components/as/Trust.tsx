@@ -3,15 +3,14 @@
 // ─── پیام ۴۳ (۱۴۰۵/۱۰/۰۶): نمادها و اعتماد چیزی‌نی ─────────────────
 // «برای چیزی‌نی، نماد اینماد و... بگذار. (در صورت نیاز به دریافت این نماد ها،
 //  مراحل پیگیری را با لینک مستقیم قابل کلیک بده.)»
-// صداقت برند: چون نمادها هنوز صادر نشده‌اند، هیچ نماد جعلی نمایش داده نمی‌شود؛
-// کاشی «در حال دریافت» + مراحل دقیق پیگیری با لینک مستقیم به درگاه‌های رسمی.
+// پیام ۵۴ (دستور مالک): «نشان های اعتماد در حال دریافت را حذف کن.» — کاشی‌های
+// «در حال دریافت» اینماد/ساماندهی حذف شد؛ فقط راهنمای مراحل پیگیری با لینک مستقیم می‌ماند.
 import { BadgeCheck, ShieldCheck, ExternalLink, Landmark, Building2, Phone, MapPin, ReceiptText, Globe2 } from 'lucide-react';
 import { useAs } from './store';
 import { t } from './i18n';
 import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 
 // لینک‌های مستقیم رسمی — قابل کلیک (پیام ۴۳)
@@ -58,39 +57,7 @@ export default function Trust() {
         </div>
       </section>
 
-      {/* کاشی نمادها — صداقت برند: نماد صادرنشده جعل نمی‌شود */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <Card className="cn-glass relative">
-          <CardContent className="flex items-center gap-3 p-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <ShieldCheck className="h-7 w-7" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-extrabold leading-6">{t('trustInamad', lang)}</p>
-              <Badge variant="outline" className="mt-1.5 gap-1 border-amber-500/50 text-[10px] text-amber-600 dark:text-amber-400">
-                <BadgeCheck className="h-3 w-3" />
-                {t('trustInamadState', lang)}
-              </Badge>
-            </div>
-            <DirectLink href={LINKS.enamad} label="enamad.ir" />
-          </CardContent>
-        </Card>
-        <Card className="cn-glass relative">
-          <CardContent className="flex items-center gap-3 p-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <BadgeCheck className="h-7 w-7" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-extrabold leading-6">{t('trustSamandehi', lang)}</p>
-              <Badge variant="outline" className="mt-1.5 gap-1 border-amber-500/50 text-[10px] text-amber-600 dark:text-amber-400">
-                <BadgeCheck className="h-3 w-3" />
-                {t('trustInamadState', lang)}
-              </Badge>
-            </div>
-            <DirectLink href={LINKS.samandehi} label="samandehi.ir" />
-          </CardContent>
-        </Card>
-      </div>
+      {/* پیام ۵۴: کاشی‌های «در حال دریافت» حذف شد — نماد صادرنشده نمایش داده نمی‌شود */}
 
       {/* مراحل پیگیری — لینک مستقیم قابل کلیک (دستور مالک) */}
       <h2 className="mt-8 text-lg font-extrabold">{t('trustStepsTitle', lang)}</h2>

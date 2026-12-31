@@ -521,12 +521,9 @@ export const DICT = {
   storesLicenseIssuer: { fa: 'اتحادیه / مرجع صادرکننده (اختیاری)', en: 'Issuing guild / authority (optional)' },
   storesCategory: { fa: 'حوزهٔ فروشگاه', en: 'Store category' },
   storesConsent: { fa: 'قواعد همکاری را می‌پذیرم: تسویه به قیمت انبار، احراز هویت اجباری قبل از فعال‌سازی، و پورسانت توافق‌شدهٔ حین ثبت.', en: 'I accept the partnership terms: warehouse-price settlement, mandatory verification before activation, and the commission agreed at registration.' },
-  // ─── پیام ۴۳: نمادها و اعتماد ───
+  // ─── پیام ۴۳: نمادها و اعتماد — پیام ۵۴: نشان‌های «در حال دریافت» حذف شد ───
   trustTitle: { fa: 'نمادها و اعتماد چیزی‌نی', en: 'ChiziNi trust seals' },
-  trustSub: { fa: 'در حال دریافت نمادهای رسمی — پیشرفت پیگیری با لینک‌های مستقیم همین‌جا شفاف است.', en: 'Official seals are being obtained — progress is tracked here with direct links.' },
-  trustInamad: { fa: 'نماد اعتماد الکترونیکی (اینماد)', en: 'e-Namad trust seal' },
-  trustInamadState: { fa: 'در حال دریافت', en: 'In progress' },
-  trustSamandehi: { fa: 'نشان ملی رسانه‌های دیجیتال (ساماندهی)', en: 'Samandehi national digital-media seal' },
+  trustSub: { fa: 'راهنمای شفاف نمادهای رسمی — مراحل پیگیری با لینک‌های مستقیم همین‌جاست.', en: 'Transparent guide to official seals — follow-up steps with direct links.' },
   trustStepsTitle: { fa: 'مراحل پیگیری نمادها — با لینک مستقیم قابل کلیک', en: 'Seal follow-up steps — direct clickable links' },
 } as const;
 
