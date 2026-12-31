@@ -385,7 +385,7 @@ function AddDetailDialog({ svc, lang }: { svc: ServiceLite; lang: Lang }) {
 
 // ─── کارت خدمت با ریز جزئیات تیک‌خور ─────────────────────────
 function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hlQuery?: string }) {
-  const { cart, addToCart, setQty, setCartDetails } = useAs();
+  const { cart, addToCart, setCartDetails } = useAs();
   const inCart = cart.find((c) => c.key === s.key);
   const [openDetails, setOpenDetails] = useState(false);
   const [sel, setSel] = useState<Record<string, number>>({}); // detailId -> qty
@@ -562,15 +562,11 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
             )}
           </div>
           {inCart ? (
-            <div className="flex items-center gap-1 rounded-lg border p-0.5">
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setQty(s.key, inCart.qty - 1)} aria-label="minus">
-                <Minus className="h-3.5 w-3.5" />
-              </Button>
-              <span className="w-6 text-center text-sm font-bold">{money(inCart.qty, lang)}</span>
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setQty(s.key, inCart.qty + 1)} aria-label="plus">
-                <Plus className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+            /* دستور مالک: شمارندهٔ تعداد (‎+/۱/−‎) حذف شد — فقط نشانِ «در سبد» بدون هیچ دکمه‌ای */
+            <span className="flex shrink-0 items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              <BadgeCheck className="h-3.5 w-3.5" />
+              {lang === 'fa' ? 'در سبد' : 'In cart'}
+            </span>
           ) : (
             <Button size="sm" onClick={() => addToCart(s.key, selIds)} className="gap-1.5">
               <Plus className="h-4 w-4" />

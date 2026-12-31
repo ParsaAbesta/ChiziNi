@@ -317,20 +317,13 @@ export const DICT = {
   getAppShare: { fa: 'اشتراک‌گذاری لینک', en: 'Share link' },
   getAppInstall: { fa: 'نصب: پس از بازکردن لینک در مرورگر گوشی، از منو «Add to Home Screen» را انتخاب کنید.', en: 'Install: open the link in your phone browser, then choose "Add to Home Screen" from the menu.' },
   getAppScan: { fa: 'اسکن با دوربین گوشی', en: 'Scan with phone camera' },
-  // ─── پیام ۲۲: نصب اپلیکیشن (Android/iOS/Windows) ───
+  // ─── پیام ۲۲: نصب اپلیکیشن (Android) — دستور مالک: بسته‌های Windows و iOS حذف شدند ───
   appAndroid: { fa: 'اندروید', en: 'Android' },
-  appIOS: { fa: 'آیفون و آیپد', en: 'iPhone & iPad' },
-  appWindows: { fa: 'ویندوز', en: 'Windows' },
   appInstallBtn: { fa: 'نصب برنامه', en: 'Install app' },
   appInstalled: { fa: 'برنامه نصب شد ✓', en: 'App installed ✓' },
   appInstallHint: { fa: 'با یک لمس نصب می‌شود؛ مستقل از مرورگر اجرا می‌شود.', en: 'Installs in one tap; runs standalone outside the browser.' },
   appApk: { fa: 'دانلود APK', en: 'Download APK' },
   appApkHint: { fa: 'بستهٔ اندروید — نسخهٔ ایران/جهانی', en: 'Android package — IR/World edition' },
-  appIosSteps: { fa: 'در Safari: دکمهٔ Share (مربع+فلش) ← «Add to Home Screen» ← Add', en: 'In Safari: Share button → "Add to Home Screen" → Add' },
-  appWinSteps: { fa: 'در Chrome یا Edge: منوی ⋮ (یا ↗ در نوار آدرس) ← «Install app» / «Install this site as an app»', en: 'In Chrome or Edge: ⋮ menu (or the install icon in the address bar) → "Install app"' },
-  appWinPkg: { fa: 'بستهٔ ویندوز', en: 'Windows package' },
-  appPwaNote: { fa: 'PWA یعنی همان اپ رسمی، بدون استور و بدون حجم سنگین — آپدیت هم خودکار است.', en: 'PWA means the official app without a store or heavy download — updates are automatic.' },
-  appDownloadsPage: { fa: 'همهٔ بسته‌ها (GitHub Releases)', en: 'All packages (GitHub Releases)' },
 
   // ─── هلدینگ چیزی‌نی (۴ ستون) ───
   navHolding: { fa: 'هلدینگ', en: 'Holding' },

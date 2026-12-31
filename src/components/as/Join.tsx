@@ -17,11 +17,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Loader2, HandHeart, BadgeCheck, Send, Users, QrCode, Copy, Sparkles, Wallet, ShieldCheck, ExternalLink, Download, MonitorDown } from 'lucide-react';
+import { Loader2, HandHeart, BadgeCheck, Send, Users, QrCode, Copy, Sparkles, Wallet, ShieldCheck, ExternalLink, Download } from 'lucide-react';
 import { useAs } from './store';
 import { t } from './i18n';
 import { nationalIdValid, HEDA_URL } from '@/lib/nationalId';
-import { APK_HAMKAR, WIN_HAMKAR } from './GetApp'; // پیام ۵۲: دانلود پنل معرف/همکار
+import { APK_HAMKAR } from './GetApp'; // پیام ۵۲: دانلود پنل معرف/همکار — دستور مالک: بستهٔ Windows حذف شد
 import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 
 const REF_KEY = 'chizini-ref';
@@ -259,18 +259,12 @@ function TechJoin({ isFa, lang }: { isFa: boolean; lang: 'fa' | 'en' }) {
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               {t('joinSubmit', lang)}
             </Button>
-            {/* پیام ۵۲: دانلود پنل همکار در صفحهٔ جذب همکار */}
+            {/* پیام ۵۲: دانلود پنل همکار در صفحهٔ جذب همکار — فقط APK (دستور مالک: Windows حذف شد) */}
             <div className="flex flex-wrap gap-2">
               <a href={APK_HAMKAR} download>
                 <Button size="sm" variant="outline" className="gap-1.5">
                   <Download className="h-3.5 w-3.5" />
                   {t('hamkarPanelDl', lang)} — APK
-                </Button>
-              </a>
-              <a href={WIN_HAMKAR} download>
-                <Button size="sm" variant="ghost" className="gap-1.5">
-                  <MonitorDown className="h-3.5 w-3.5" />
-                  {t('hamkarPanelDl', lang)} — Windows
                 </Button>
               </a>
             </div>
@@ -349,12 +343,6 @@ function PartnerJoin({ isFa }: { isFa: boolean }) {
             <Button size="sm" className="gap-1.5 border-0 bg-[#7C3AED] font-bold text-white hover:bg-[#6D28D9]">
               <Download className="h-3.5 w-3.5" />
               {t('moarefPanelDl', isFa ? 'fa' : 'en')} — APK
-            </Button>
-          </a>
-          <a href={WIN_HAMKAR} download>
-            <Button size="sm" variant="outline" className="gap-1.5">
-              <MonitorDown className="h-3.5 w-3.5" />
-              {t('moarefPanelDl', isFa ? 'fa' : 'en')} — Windows
             </Button>
           </a>
         </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore, useCallback } from 'react';
-import { Copy, Check, Share2, Smartphone, QrCode, Download, Loader2, Apple, Monitor, MonitorDown, Sparkles, Users, Wallet } from 'lucide-react';
+import { Copy, Check, Share2, Smartphone, QrCode, Download, Loader2, Sparkles, Users, Wallet } from 'lucide-react';
 import { useAs } from './store';
 import { t } from './i18n';
 import { Button } from '@/components/ui/button';
@@ -17,20 +17,19 @@ function useAppUrl(): string {
   return useSyncExternalStore(noopSubscribe, getAppUrl, emptyUrl);
 }
 
-// ─── پیام ۲۲: نصب اپلیکیشن (Android / iOS / Windows) ──────────
+// ─── پیام ۲۲: نصب اپلیکیشن (Android) ──────────
 // بسته‌ها در GitHub Releases منتشر می‌شوند؛ لینکِ releases/latest همیشه
-// آخرین نسخه را می‌دهد. نصب اصلی روی هر سه پلتفرم همان PWA رسمی است.
+// آخرین نسخه را می‌دهد. نصب اصلی روی موبایل PWA رسمی است.
+// دستور مالک: بسته‌های Windows و iOS به‌کلی از سایت و Releases حذف شدند — فقط APK اندروید باقی است.
 export const RELEASES = 'https://github.com/parsaabesta/ChiziNi/releases';
-const VER = 'v1.4.5'; // v1.4.5 — شماره‌گذاری پنل‌ها: P1 مشتری ایران | P2 مشتری جهانی | P4 همکار/معرف (P3 مدیریت فقط در بستهٔ تحویلی مالک — پیام ۵۱: P5 تست درگاه حذف شد)
+const VER = 'v1.4.5'; // شماره‌گذاری پنل‌ها: P1 مشتری ایران | P2 مشتری جهانی | P4 همکار/معرف (P3 مدیریت فقط در بستهٔ تحویلی مالک — پیام ۵۱: P5 تست درگاه حذف شد)
 const APK_IR = `${RELEASES}/latest/download/ChiziNi-P1-Customer-IR-${VER}.apk`;
 const APK_WORLD = `${RELEASES}/latest/download/ChiziNi-P2-Customer-World-${VER}.apk`;
-const WIN_PKG = `${RELEASES}/latest/download/ChiziNi-P1-Customer-Windows-x64-${VER}.zip`;
 // پنل همکار و معرف (ChiziNiHamkar) — پنل ۴ — v1.4.5
 // (پیام ۳۰ — ۱۴۰۵/۰۹/۲۹: به درخواست جدید مالک، APK تست درگاه دوباره به بخش دانلود اضافه شد؛
 //  APK پنل ادمین همچنان حذف است — ورود ادمین فقط از مسیر مستقیم /admin)
 // پیام ۵۲: export — لینک‌های دانلود پنل معرف/همکار در صفحهٔ ساخت لینک معرف (Join) هم استفاده می‌شوند
 export const APK_HAMKAR = `${RELEASES}/latest/download/ChiziNi-P4-Hamkar-${VER}.apk`;
-export const WIN_HAMKAR = `${RELEASES}/latest/download/ChiziNi-P4-Hamkar-Windows-x64-${VER}.zip`;
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -153,12 +152,6 @@ export function GetAppContent({ compact = false }: { compact?: boolean }) {
               APK {t('moarefPanelDl', lang)}
             </Button>
           </a>
-          <a href={WIN_HAMKAR} download>
-            <Button size="sm" variant="ghost" className="gap-1.5 text-[#7C3AED] hover:bg-[#7C3AED]/10 dark:text-[#C4B5FD]">
-              <MonitorDown className="h-3.5 w-3.5" />
-              Windows {t('moarefPanelDl', lang)}
-            </Button>
-          </a>
         </div>
       </div>
       {/* QR */}
@@ -234,8 +227,8 @@ export function GetAppContent({ compact = false }: { compact?: boolean }) {
         </div>
         <p className="rounded-lg bg-secondary/50 p-2.5 text-xs leading-5 text-muted-foreground">{t('getAppInstall', lang)}</p>
 
-        {/* نصب اپلیکیشن — سه پلتفرم (پیام ۲۲) + پنل همکار (v1.0.1) */}
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {/* نصب اپلیکیشن — اندروید (پیام ۲۲) + پنل همکار (v1.0.1) — دستور مالک: Windows و iOS حذف شد */}
+        <div className="grid gap-2 sm:grid-cols-2">
           {/* اندروید — پنل مشتری: برنامهٔ اصلی سایت و ثبت سفارش */}
           <div className="rounded-xl border p-3 flex flex-col gap-2">
             <p className="flex items-center gap-1.5 text-xs font-extrabold">
@@ -260,34 +253,6 @@ export function GetAppContent({ compact = false }: { compact?: boolean }) {
               )}
             </div>
           </div>
-          {/* iOS — نصب PWA (سه پنل روی همان نصب) */}
-          <div className="rounded-xl border p-3 flex flex-col gap-2">
-            <p className="flex items-center gap-1.5 text-xs font-extrabold">
-              <Apple className="h-4 w-4 text-primary" />
-              {t('appIOS', lang)}
-            </p>
-            <p className="text-[10px] leading-4 text-muted-foreground">{t('appIosSteps', lang)}</p>
-            <p className="mt-auto text-[10px] font-semibold text-primary">{t('appPwaNote', lang)}</p>
-          </div>
-          {/* ویندوز — پنل مشتری */}
-          <div className="rounded-xl border p-3 flex flex-col gap-2">
-            <p className="flex items-center gap-1.5 text-xs font-extrabold">
-              <Monitor className="h-4 w-4 text-primary" />
-              {t('appWindows', lang)}
-            </p>
-            <p className="text-[10px] leading-4 text-muted-foreground">{t('appWinSteps', lang)}</p>
-            <div className="mt-auto flex flex-col gap-1.5">
-              <a href={WIN_PKG} download className="block">
-                <Button size="sm" variant="outline" className="w-full gap-1 text-[11px]">
-                  <MonitorDown className="h-3.5 w-3.5" />
-                  {t('appWinPkg', lang)}
-                </Button>
-              </a>
-              <a href={RELEASES} target="_blank" rel="noreferrer" className="text-center text-[10px] font-semibold text-primary hover:underline">
-                {t('appDownloadsPage', lang)}
-              </a>
-            </div>
-          </div>
           {/* پنل همکار و معرف (ChiziNiHamkar) — v1.0.1 — کیف پول، جایگاه و امتیاز معرفی، پیگیری خرید و سفارشات */}
           <div className="rounded-xl border border-primary/40 bg-primary/5 p-3 flex flex-col gap-2">
             <p className="flex items-center gap-1.5 text-xs font-extrabold">
@@ -306,28 +271,14 @@ export function GetAppContent({ compact = false }: { compact?: boolean }) {
                   APK {fa ? 'پنل همکار و معرف' : 'Partner APK'}
                 </Button>
               </a>
-              <a href={WIN_HAMKAR} download className="block">
-                <Button size="sm" variant="ghost" className="w-full gap-1 text-[11px]">
-                  <MonitorDown className="h-3.5 w-3.5" />
-                  {fa ? 'ویندوز پنل همکار و معرف' : 'Partner Windows'}
-                </Button>
-              </a>
             </div>
           </div>
         </div>
-        {platform !== 'other' && (
+        {platform === 'android' && (
           <p className="text-[10px] text-muted-foreground">
             {fa
-              ? platform === 'android'
-                ? '💡 روی همین گوشی اندرویدی: دکمهٔ «نصب برنامه» بالا مستقیم نصب می‌کند.'
-                : platform === 'ios'
-                  ? '💡 روی همین دستگاه: مراحل iOS بالا را در Safari دنبال کنید.'
-                  : '💡 روی همین ویندوز: در Chrome/Edge آیکن نصبِ نوار آدرس را بزنید یا بستهٔ Portable را دانلود کنید.'
-              : platform === 'android'
-                ? '💡 On this Android device: the "Install app" button above installs directly.'
-                : platform === 'ios'
-                  ? '💡 On this device: follow the iOS steps above in Safari.'
-                  : '💡 On this Windows PC: use the address-bar install icon in Chrome/Edge, or grab the portable package.'}
+              ? '💡 روی همین گوشی اندرویدی: دکمهٔ «نصب برنامه» بالا مستقیم نصب می‌کند.'
+              : '💡 On this Android device: the "Install app" button above installs directly.'}
           </p>
         )}
       </div>
