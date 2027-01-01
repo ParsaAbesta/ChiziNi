@@ -800,7 +800,8 @@ export default function Products({ own: ownView = false }: { own?: boolean } = {
 
       {selected && (
         <Dialog open onOpenChange={(o) => !o && setSelected(null)}>
-          <OrderDialog items={selected} lang={lang} minInvoice={minInvoice} onClose={() => setSelected(null)} />
+          {/* پیام ۵۸: key از کلیدهای انتخاب — با تغییر انتخاب، پرونده از نو سوار می‌شود تا ردیف‌ها تازه باشند */}
+          <OrderDialog key={selected.map((s) => s.key).join('|')} items={selected} lang={lang} minInvoice={minInvoice} onClose={() => setSelected(null)} />
         </Dialog>
       )}
     </div>
