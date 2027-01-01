@@ -173,6 +173,10 @@ export default function RootLayout({
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
+        {/* پیام ۵۹ (دیباگ): اسکریپت inline تم (next-themes) پس از کامپایل SWC حاوی فراخوانِ
+            کمکی «__name» است که تعریف نشده — ReferenceError در هر لود صفحه و پرش اجرای
+            اولیهٔ تم (فلش تم اشتباه). این گارد سراسری آن را no-op می‌کند. */}
+        <script dangerouslySetInnerHTML={{ __html: 'typeof window!=="undefined"&&!window.__name&&(window.__name=function(f){return f});' }} />
         {/* سرعت بارگذاری (درخواست مالک ۱۴۰۵/۰۹/۲۷): پیش‌اتصال به مبدأهای دانلود بسته‌ها */}
         <link rel="preconnect" href="https://github.com" />
         <link rel="preconnect" href="https://objects.githubusercontent.com" />
