@@ -20,13 +20,13 @@ export const dynamic = 'force-dynamic';
  *  • هزینهٔ ارسال و بسته‌بندی (پیک) فقط در صفحهٔ پرداخت اعمال می‌شود.
  *  فقط قیمت‌های تازه (از ۱۴۰۵/۰۸/۱۰ = ۲۰۲۶/۱۱/۰۱ به بعد) نمایش داده می‌شوند؛ مهر تازگی در هر بوت.
  *  پرده: تا مهاجرت ۴۲ کامل نشده، هیچ قیمت/موجودی‌ای عمومی نمی‌شود.
- *  سرعت (پیام ۵۹): کش لبهٔ کولو Cache API (۱۰ دقیقه) با فست‌پس‌مس + کش درون-isolate (۱۰ دقیقه) + fallback lastGood */
+ *  سرعت (پیام ۵۹): کش لبهٔ کولو Cache API (۳۰ دقیقه) با فست‌پس‌مس + کش درون-isolate (۳۰ دقیقه) + fallback lastGood */
 export async function GET() {
   // پیام ۵۹ (سرعت): فست‌پس‌مس کش لبهٔ کولو (Cache API) — پیش از بوت‌استرپ و هر کوئری؛
   // میز کالا در isolate تازه هم فوری پاسخ می‌گیرد (محاسبهٔ سرد قبلی ~۸ تا ۱۱ ثانیه بود)
   const early = await edgeGetJson('products:v1');
   if (early !== undefined) {
-    return NextResponse.json(early, { headers: cacheHeaders('cached', 300, 3600) });
+    return NextResponse.json(early, { headers: cacheHeaders('cached', 1800, 3600) });
   }
   // پیام ۴۴ بند ۷ (اصلاح مالک): بوت‌استرپ زودتر اجرا شود تا بازگشت کالاها بلافاصله اعمال شود
   await ensureBootstrap();
@@ -57,10 +57,10 @@ export async function GET() {
   }
 
   try {
-    // پیام ۵۹ (سرعت): محاسبهٔ کامل این مسیر در سرد‌ترین حالت ~۸ ثانیه طول می‌کشد —
-    // TTL کش درون-isolate از ۲ دقیقه به ۱۰ دقیقه رفت تا مشتری کمتر به محاسبهٔ سرد بخورد؛
-    // قیمت کالا مقیاس روزانه دارد و گیت تازگی (priceDate) همچنان ملاک نمایش است.
-    const { data, state } = await cachedJson('products:v1', 10 * 60_000, async () => {
+    // پیام ۵۹ (سرعت): محاسبهٔ کامل این مسیر در سرد‌ترین حالت ~۸ تا ۱۱ ثانیه طول می‌کشد —
+    // TTL کش (لبهٔ کولو + درون-isolate) ۳۰ دقیقه شد: قیمت کالا مقیاس روزانه دارد،
+    // گیت تازگی (priceDate) همچنان ملاک نمایش است و ویرایش ادمین حداکثر ۳۰ دقیقه بعد عمومی می‌شود.
+    const { data, state } = await cachedJson('products:v1', 30 * 60_000, async () => {
       const cutoff = freshCutoffJalaliKey(s.PRICE_FRESH_FROM);
       const minInvoice = parseInt(s.MIN_INVOICE_AMOUNT || '5000000', 10) || 5000000;
       const courierSmall = parseInt(s.COURIER_FEE_SMALL || '250000', 10) || 250000;
@@ -167,7 +167,7 @@ export async function GET() {
         },
       };
     });
-    return NextResponse.json(data, { headers: cacheHeaders(state, 300, 3600) });
+    return NextResponse.json(data, { headers: cacheHeaders(state, 1800, 3600) });
   } catch (e) {
     return NextResponse.json(
       { products: [], goods: [], software: [], own: [], error: e instanceof Error ? e.message.slice(0, 160) : 'خطا' },

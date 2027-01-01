@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic';
 
 /** فهرست خدمات نسخه‌ای — IRAN (v1) یا WORLD (v2.0) — همراه ریز جزئیات
  *  پیام ۳۰ (سرعت): کش درون-isolate + کش لبهٔ s-maxage/SWR + fallback lastGood
- *  پیام ۳۳ (۱۴۰۵/۱۰/۰۳): کش کوتاه‌تر شد (isolate ۶۰ ثانیه | لبه s-maxage=60/SWR=600) —
- *  در ممیزی‌های قیمت، مشتری نباید تا یک روز قیمت کهنه ببیند (SWR قبلی 86400 بود).
+ *  پیام ۳۳ (۱۴۰۵/۱۰/۰۳): کش کوتاه‌تر شد — در ممیزی‌های قیمت، مشتری نباید تا یک روز قیمت کهنه ببیند.
+ *  پیام ۵۹: کش لبهٔ کولو Cache API + فست‌پس‌مس؛ TTL ۱۲۰ ثانیه — تازگی قیمت عملاً ۲ دقیقه، بدون محاسبهٔ سرد مکرر.
  *  پیام ۵۲: priceToday هر خدمت (نرخ پایه × ضرایب امروز + افزودنی) — برای نمایش
  *  «قیمت روز» روی خود دکمهٔ استعلام؛ همان فرمول /api/price-inquiry خدمت. */
 export async function GET(req: Request) {
@@ -18,10 +18,10 @@ export async function GET(req: Request) {
   // میز خدمات در isolate تازه هم در چند ده میلی‌ثانیه پاسخ می‌گیرد
   const early = await edgeGetJson(`services:${edition}`);
   if (early !== undefined) {
-    return NextResponse.json(early, { headers: cacheHeaders('cached', 60, 600) });
+    return NextResponse.json(early, { headers: cacheHeaders('cached', 120, 600) });
   }
   try {
-    const { data, state } = await cachedJson(`services:${edition}`, 60_000, async () => {
+    const { data, state } = await cachedJson(`services:${edition}`, 120_000, async () => {
       const services = await db.service.findMany({
         where: { active: true, edition },
         orderBy: { sortOrder: 'asc' },
@@ -60,7 +60,7 @@ export async function GET(req: Request) {
         })),
       };
     });
-    return NextResponse.json(data, { headers: cacheHeaders(state, 60, 600) });
+    return NextResponse.json(data, { headers: cacheHeaders(state, 120, 600) });
   } catch (e) {
     return NextResponse.json(
       { edition, services: [], error: e instanceof Error ? e.message.slice(0, 160) : 'خطا' },
