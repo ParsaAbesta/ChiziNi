@@ -346,12 +346,14 @@ function OrderDialog({ items, lang, minInvoice, onClose }: { items: ProductLite[
             <p className="mt-1 text-[10px] text-muted-foreground">{fa ? 'افزودنی پرداخت = سهم کارشناس (۱۶٫۵ تا ۲۰٪ یا بیشتر) + افزایش قیمت پلتفرم (۱۰ تا ۱۶٫۵٪). محاسبهٔ قطعی هنگام ثبت سمت سرور انجام می‌شود.' : 'Checkout markup = expert share (16.5–20%+) + platform margin (10–16.5%). Server computes the authoritative amount.'}</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-1.5">
-              <Label>{t('productQty', lang)}</Label>
-              {/* پیام ۵۸: سفارش چندکالایی تعداد را در ردیف‌های بالای فرم دارد — اینجا فقط سفارش تک‌کالایی */}
-              <Input type="number" min={1} max={99} value={qtys[rows[0].key] ?? 1} onChange={(e) => setQtys((s) => ({ ...s, [rows[0].key]: Math.min(99, Math.max(1, parseInt(e.target.value) || 1)) }))} />
-            </div>
+          <div className={rows.length > 1 ? 'flex flex-col gap-1.5' : 'grid grid-cols-2 gap-2'}>
+            {/* پیام ۵۸: سفارش چندکالایی تعداد را در ردیف‌های بالای فرم دارد — اینجا فقط سفارش تک‌کالایی */}
+            {rows.length === 1 && (
+              <div className="flex flex-col gap-1.5">
+                <Label>{t('productQty', lang)}</Label>
+                <Input type="number" min={1} max={99} value={qtys[rows[0].key] ?? 1} onChange={(e) => setQtys((s) => ({ ...s, [rows[0].key]: Math.min(99, Math.max(1, parseInt(e.target.value) || 1)) }))} />
+              </div>
+            )}
             <div className="flex flex-col gap-1.5">
               <Label>{t('fullName', lang)} *</Label>
               <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={t('yourName', lang)} />
