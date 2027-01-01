@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Package, Loader2, BadgeCheck, ShoppingCart, Wrench, CalendarDays, Landmark, Copy, ShieldCheck, Cpu, Search, Trash2 } from 'lucide-react';
+import { Package, Loader2, BadgeCheck, ShoppingCart, Wrench, CalendarDays, Landmark, Copy, ShieldCheck, Cpu, Search, Trash2, CreditCard } from 'lucide-react';
 import { normalizeFa, preNormDoc, rankDocs, prepareQuery, SEARCH_MIN_SCORE } from '@/lib/searchEngine'; // پیام ۵۸: همان موتور جستجوی میز خدمات
+import { fetchProductsDesk } from '@/lib/deskPrefetch'; // پیام ۵۹: واکشی مشترک/پیش‌خوان‌شده
 import { useAs } from './store';
 import { t } from './i18n';
 import { money, moneyLabel, ProductIconView, faDigits } from './util';
@@ -90,6 +91,7 @@ interface OrderResult {
   accountName: string;
   nameFa: string;
   items?: Array<{ nameFa: string; qty: number; unitPrice: number }>; // پیام ۵۸: ردیف‌های سفارش چندکالایی
+  payUrl?: string | null; // پیام ۵۹: صفحهٔ پرداخت واقعی (/pay/<token>)
 }
 
 // ─── سفارش خدمات کنار خرید (پیام ۱۱) ─────────────────────────
@@ -291,6 +293,13 @@ function OrderDialog({ items, lang, minInvoice, onClose }: { items: ProductLite[
               {fa ? `بازهٔ رسیدگی: ${toFa(done.leadTimeDays)} روز` : `Lead time: ${done.leadTimeDays} days`}
             </p>
           </div>
+          {/* پیام ۵۹: دکمهٔ صفحهٔ پرداخت واقعی — مشتری به /pay/<token> منتقل می‌شود */}
+          {done.payUrl && (
+            <Button className="w-full gap-2 font-extrabold" onClick={() => { window.location.href = done.payUrl!; }}>
+              <CreditCard className="h-4 w-4" />
+              {fa ? `پرداخت آنلاین ${money(done.total, lang)} ${moneyLabel(lang)} — صفحهٔ پرداخت امن` : `Pay ${done.total.toLocaleString()} T online — secure payment page`}
+            </Button>
+          )}
           {done.paySheba && done.sheba && (
             <div className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-6 text-start">
               <p className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-400">
@@ -543,13 +552,15 @@ export default function Products({ own: ownView = false }: { own?: boolean } = {
   const fa = lang === 'fa';
 
   useEffect(() => {
-    fetch('/api/products')
-      .then((r) => r.json())
+    // پیام ۵۹ (سرعت): واکشی مشترک/پیش‌خوان‌شده — درخواست تکراری روی سیم نمی‌رود
+    fetchProductsDesk()
       .then((d) => {
-        if (d?.enabled === false) setDisabledNote(d.notice ?? (fa ? 'میز کالا موقتاً تا تأیید قیمت‌ها غیرفعال است.' : 'Goods desk is temporarily disabled.'));
-        setProducts(d.products ?? []);
-        setOwnEmpty(!!d?.ownEmpty); // پیام ۴۴ بند ۷ (اصلاح): فقط تولیدات ما خالی است
-        if (d.checkout?.minInvoice) setMinInvoice(d.checkout.minInvoice);
+        if ((d as { enabled?: boolean })?.enabled === false)
+          setDisabledNote(((d as { notice?: string })?.notice ?? (fa ? 'میز کالا موقتاً تا تأیید قیمت‌ها غیرفعال است.' : 'Goods desk is temporarily disabled.')));
+        setProducts(((d as { products?: ProductLite[] })?.products ?? []) as ProductLite[]);
+        setOwnEmpty(!!(d as { ownEmpty?: boolean })?.ownEmpty); // پیام ۴۴ بند ۷ (اصلاح): فقط تولیدات ما خالی است
+        const chk = (d as { checkout?: { minInvoice?: number } })?.checkout;
+        if (chk?.minInvoice) setMinInvoice(chk.minInvoice);
       })
       .catch(() => setProducts([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps

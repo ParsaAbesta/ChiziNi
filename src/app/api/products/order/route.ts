@@ -12,6 +12,7 @@ import { notifyAdmins, notifyHamkar } from '@/lib/notify'; // پیام ۵۱: ا�
 import { formatJalaliTime } from '@/lib/jalali';
 import { HEAVY_GOODS_CATEGORIES, MIZKALA_PUBLIC_ENABLE } from '@/lib/constants';
 import { logGeo } from '@/lib/geo';
+import { createPayToken } from '@/lib/paytoken'; // پیام ۵۹: صفحهٔ پرداخت واقعی میز کالا
 
 export const dynamic = 'force-dynamic';
 
@@ -258,6 +259,15 @@ export async function POST(req: Request) {
   await notifyAdmins('ORDER', `سفارش کالا جدید — ${code}`, `${computedItems.map((it) => `${it.product.nameFa} × ${it.qty.toLocaleString('fa-IR')}`).join(' + ')} — مبلغ ${total.toLocaleString('fa-IR')} تومان`, '/admin');
   await notifyHamkar('ORDER', `سفارش کالای جدید ثبت شد`, `کد ${code} — وضعیت در تب «سفارش‌های کالا» پنل شما`, '/hamkar');
 
+  // ─── پیام ۵۹: لینک صفحهٔ پرداخت واقعی — مشتری میز کالا هم به /pay/<token> منتقل می‌شود ───
+  let payUrl: string | null = null;
+  try {
+    const hh = req.headers;
+    const origin = `${hh.get('x-forwarded-proto') || 'https'}://${hh.get('x-forwarded-host') || hh.get('host') || new URL(req.url).host}`;
+    const tk = await createPayToken({ code: po.code, mobile: po.mobile, gateway: 'zibal', ttlMinutes: 240, createdBy: 'CUSTOMER', base: origin });
+    if (tk.ok && tk.row) payUrl = tk.row.payUrl;
+  } catch { /* لینک پرداخت اختیاری است — سفارش ثبت شده باقی می‌ماند */ }
+
   // پاسخ — شکل دقیق OrderResult در Products.tsx (بدون هیچ سهم محرمانه)
   return NextResponse.json({
     ok: true,
@@ -284,5 +294,7 @@ export async function POST(req: Request) {
     nameFa: computedItems.length > 1 ? `${computedItems.length} کالا` : product.nameFa,
     // پیام ۵۸: ردیف‌های سفارش چندکالایی برای نمایش در رسید
     items: computedItems.map((it) => ({ nameFa: it.product.nameFa, qty: it.qty, unitPrice: it.sellBase })),
+    // پیام ۵۹: صفحهٔ پرداخت واقعی — دکمهٔ پرداخت در رسید سفارش کالا
+    payUrl,
   });
 }

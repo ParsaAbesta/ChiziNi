@@ -3,8 +3,8 @@
 // ─── v1.0.1: جذب همکار — دو مسیر + کد معرف و QR اختصاصی + OwnerCode ──────────
 // ۱) همکار فنی (تعمیرکار) — ثبت درخواست در پنل ادمین (فرم قبلی)
 // ۲) همکار بازاریابی / معرف — ثبت‌نام فوری، کد معرف HM-XXXXXX / MR-XXXXXX + QR + لینک اختصاصی
-//    پورسانت: همکار هر ۵ میلیارد تومان خرید معرفی‌شده‌ها → ۱۰ میلیون | معرف هر ۱ میلیارد → ۱ میلیون
-//    مشتری معرفی‌شده: خرید اول ۱۰٪ تخفیف؛ بعد از آن طبق سقف‌های وفاداری
+// پیام ۵۹ (دستور مالک): از بخش توضیحات فقط ۳ مورد رسمی باقی می‌ماند (تخفیف خرید اول،
+// حق معرف ۵۰٪ سود خالص، پورسانت در کیف پول تا تائید نهایی) — جملات پلن حجمی حذف شد.
 // کد معرف مدیر (OwnerCode): CHIZINI-OWNER → لینک https://www.chizini.ir/join?ref=CHIZINI-OWNER
 // لینک معرف (?ref=CODE) در همین صفحه اعتبارسنجی و برای سفارش‌ها ذخیره می‌شود.
 import { useEffect, useState } from 'react';
@@ -121,8 +121,7 @@ export default function Join() {
                 : 'Every partner/referrer gets a personal referral code + QR. Share your link/code:'}
             </p>
             <ul className="list-inside list-disc space-y-1 text-xs text-muted-foreground">
-              <li>{isFa ? 'مشتری همکار: هر ۵٬۰۰۰٬۰۰۰٬۰۰۰ تومان خرید معرفی‌شده‌ها → ۱۰٬۰۰۰٬۰۰۰ تومان پورسانت' : 'Partner-referred customers: every 5,000,000,000 T of approved purchases → 10,000,000 T commission'}</li>
-              <li>{isFa ? 'مشتری معرف: هر ۱٬۰۰۰٬۰۰۰٬۰۰۰ تومان خرید معرفی‌شده‌ها → ۱٬۰۰۰٬۰۰۰ تومان پورسانت' : 'Referrer customers: every 1,000,000,000 T → 1,000,000 T commission'}</li>
+              {/* پیام ۵۹ (دستور مالک): فقط این ۳ مورد از بخش توضیحات باقی می‌ماند — جملات پلن حجمی حذف شد */}
               <li>{isFa ? 'خرید اول مشتریِ معرفی‌شده: ۲۰۰٬۰۰۰ تومان تخفیف — بعد از آن طبق سقف‌های وفاداری' : 'Referred customer: 200,000 T off first purchase; loyalty tiers after that'}</li>
               <li>{isFa ? 'حق معرف: ۵۰٪ سود خالص چیزی‌نی از هر خرید معرفی‌شده (خدمات یا کالا) — علاوه بر پورسانت حجمی' : 'Referral fee: 50% of ChiziNi net profit on every referred purchase (services or goods) — on top of volume commission'}</li>
               <li>{isFa ? 'پورسانت‌ها در کیف پول چیزی‌نی تا تائید نهایی مدیر/ادمین شمرده و قابل برداشت می‌شوند' : 'Commissions accrue to your ChiziNi wallet after final approval; withdrawable'}</li>
@@ -372,9 +371,10 @@ function PartnerJoin({ isFa }: { isFa: boolean }) {
           <Button size="sm" variant={kind === 'HAMKAR' ? 'default' : 'outline'} onClick={() => setKind('HAMKAR')}>{isFa ? 'همکار (فنی+بازاریابی)' : 'Partner'}</Button>
         </div>
         <p className="text-xs leading-6 text-muted-foreground">
+          {/* پیام ۵۹: جملات پلن حجمی حذف شد — فقط صادر شدن کد معرف و قابلیت‌های پنل */}
           {kind === 'MOAREF'
-            ? (isFa ? 'کد معرف MR-XXXXXX می‌گیرید — هر ۱ میلیارد تومان خرید معرفی‌شده‌ها → ۱ میلیون تومان پورسانت.' : 'You get MR-XXXXXX — every 1B T referred spend → 1M T commission.')
-            : (isFa ? 'کد معرف HM-XXXXXX می‌گیرید — هر ۵ میلیارد تومان خرید معرفی‌شده‌ها → ۱۰ میلیون تومان پورسانت + امکان دریافت سفارش فنی در پنل.' : 'You get HM-XXXXXX — every 5B T referred spend → 10M T commission + technical jobs in the panel.')}
+            ? (isFa ? 'کد معرف اختصاصی MR-XXXXXX + QR + لینک معرف دریافت می‌کنید؛ درآمد شما طبق قواعد همین صفحه در کیف پول چیزی‌نی شمرده می‌شود.' : 'You get a personal MR-XXXXXX code + QR + referral link; your earnings follow the rules on this page and accrue in your ChiziNi wallet.')
+            : (isFa ? 'کد معرف اختصاصی HM-XXXXXX + QR + لینک معرف دریافت می‌کنید + امکان دریافت سفارش فنی در پنل؛ درآمد شما طبق قواعد همین صفحه در کیف پول چیزی‌نی شمرده می‌شود.' : 'You get a personal HM-XXXXXX code + QR + referral link + technical jobs in the panel; earnings follow the rules on this page.')}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">

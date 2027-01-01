@@ -35,13 +35,14 @@ export async function GET(req: Request) {
       where: { status: 'AWAITING_ADMIN' },
       orderBy: { createdAt: 'desc' },
       take: 100,
-      include: { order: { select: { code: true, customer: { select: { mobile: true } } } } },
+      include: { order: { select: { code: true, customer: { select: { mobile: true } } } }, productOrder: { select: { code: true, mobile: true } } },
     });
     return NextResponse.json({
       payments: payments.map((p) => ({
         id: p.id,
-        code: p.order.code,
-        mobile: p.order.customer.mobile,
+        // پیام ۵۹: سفارش خدمات یا سفارش کالا — هر دو در فهرست پرداخت‌های ادمین
+        code: p.productOrder?.code ?? p.order?.code ?? '—',
+        mobile: p.productOrder?.mobile ?? p.order?.customer.mobile ?? '—',
         method: p.method,
         amount: p.amount,
         rrn: p.rrn,
@@ -96,20 +97,53 @@ export async function PATCH(req: Request) {
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 });
 
-  const payment = await db.payment.findUnique({ where: { id: parsed.data.paymentId }, include: { order: { include: { customer: true } } } });
+  const payment = await db.payment.findUnique({
+    where: { id: parsed.data.paymentId },
+    include: { order: { include: { customer: true } }, productOrder: true },
+  });
   if (!payment) return NextResponse.json({ error: 'NOT_FOUND', message: 'پرداخت یافت نشد' }, { status: 404 });
 
+  // پیام ۵۹: رسید کارت‌به‌کارت سفارش کالا (CNP-) — تأیید پرداخت کالا
+  if (payment.productOrderId && payment.productOrder) {
+    const po = payment.productOrder;
+    const now = new Date();
+    if (parsed.data.action === 'confirm-payment') {
+      await db.$transaction(async (tx) => {
+        await tx.payment.update({ where: { id: payment.id }, data: { status: 'SUCCESS', confirmedAt: now } });
+        await tx.productOrder.update({ where: { id: po.id }, data: { status: 'CONFIRMED', updatedAt: now } });
+      });
+      await queueReport(
+        'PAYMENT',
+        `تأیید پرداخت کارت‌به‌کارت سفارش کالا ${po.code}`,
+        [
+          `کد سفارش کالا: ${po.code} | مشتری: ${po.fullName} (${po.mobile})`,
+          `مبلغ: ${payment.amount.toLocaleString('fa-IR')} تومان | رسید: ${payment.rrn ?? '—'}`,
+          `تأییدکننده: ادمین | وضعیت: CONFIRMED | زمان: ${formatJalaliTime(now)}`,
+        ].join('\n')
+      );
+      await logActivity('ADMIN', `تأیید پرداخت کالا ${po.code}`);
+      return NextResponse.json({ ok: true });
+    }
+    await db.payment.update({ where: { id: payment.id }, data: { status: 'FAILED', confirmedAt: now } });
+    await logActivity('ADMIN', `رد رسید پرداخت کالا ${po.code}`);
+    return NextResponse.json({ ok: true });
+  }
+
+  if (!payment.orderId || !payment.order) return NextResponse.json({ error: 'NOT_FOUND', message: 'پرداخت یافت نشد' }, { status: 404 });
+
   const now = new Date();
+  const orderId = payment.orderId; // پس از گارد — string (نال‌نبودن برای TS در کلوژرها)
+  const svcOrder = payment.order;
   if (parsed.data.action === 'confirm-payment') {
     await db.$transaction(async (tx) => {
       await tx.payment.update({ where: { id: payment.id }, data: { status: 'SUCCESS', confirmedAt: now } });
       await tx.order.update({
-        where: { id: payment.orderId },
-        data: { paidAt: now, status: payment.order.status === ORDER_STATUS.PENDING_PAYMENT ? ORDER_STATUS.PAID : payment.order.status },
+        where: { id: orderId },
+        data: { paidAt: now, status: svcOrder.status === ORDER_STATUS.PENDING_PAYMENT ? ORDER_STATUS.PAID : svcOrder.status },
       });
       await tx.orderEvent.create({
         data: {
-          orderId: payment.orderId,
+          orderId,
           status: ORDER_STATUS.PAID,
           noteFa: `پرداخت کارت‌به‌کارت توسط ادمین تأیید شد (رسید ${payment.rrn ?? '—'})`,
           noteEn: `Card transfer confirmed by admin (RRN ${payment.rrn ?? '-'})`,
@@ -118,14 +152,14 @@ export async function PATCH(req: Request) {
     });
     await queueReport(
       'PAYMENT',
-      `تأیید پرداخت کارت‌به‌کارت سفارش ${payment.order.code}`,
+      `تأیید پرداخت کارت‌به‌کارت سفارش ${svcOrder.code}`,
       [
-        `کد سفارش: ${payment.order.code} | مشتری: ${payment.order.customer.fullName}`,
+        `کد سفارش: ${svcOrder.code} | مشتری: ${svcOrder.customer.fullName}`,
         `مبلغ: ${payment.amount.toLocaleString('fa-IR')} تومان | رسید: ${payment.rrn ?? '—'}`,
         `تأییدکننده: ادمین | زمان: ${formatJalaliTime(now)}`,
       ].join('\n')
     );
-    await logActivity('ADMIN', `تأیید پرداخت ${payment.order.code}`);
+    await logActivity('ADMIN', `تأیید پرداخت ${svcOrder.code}`);
     return NextResponse.json({ ok: true });
   }
 
@@ -133,13 +167,13 @@ export async function PATCH(req: Request) {
   await db.payment.update({ where: { id: payment.id }, data: { status: 'FAILED', confirmedAt: now } });
   await db.orderEvent.create({
     data: {
-      orderId: payment.orderId,
-      status: payment.order.status,
+      orderId,
+      status: svcOrder.status,
       noteFa: `رسید کارت‌به‌کارت توسط ادمین رد شد (رسید ${payment.rrn ?? '—'})`,
       noteEn: `Card transfer receipt rejected by admin (RRN ${payment.rrn ?? '-'})`,
     },
   });
-  await logActivity('ADMIN', `رد رسید پرداخت ${payment.order.code}`);
+  await logActivity('ADMIN', `رد رسید پرداخت ${svcOrder.code}`);
   return NextResponse.json({ ok: true });
 }
 

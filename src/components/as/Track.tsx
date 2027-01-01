@@ -66,6 +66,26 @@ export default function Track() {
   const [comment, setComment] = useState('');
   const [rateBusy, setRateBusy] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const [goPayBusy, setGoPayBusy] = useState(false);
+
+  // پیام ۵۹: انتقال مشتری به صفحهٔ پرداخت واقعی (/pay/<token>) از پیگیری سفارش
+  async function goPayPage() {
+    if (!data || goPayBusy) return;
+    setGoPayBusy(true);
+    try {
+      const res = await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'pay-page', code: data.code, mobile: mobile.trim() }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.payUrl) throw new Error(d.message ?? 'خطا');
+      window.location.href = d.payUrl;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا');
+      setGoPayBusy(false);
+    }
+  }
 
   const lookup = useCallback(
     async (c: string, m: string) => {
@@ -205,7 +225,12 @@ export default function Track() {
               {/* پرداخت معلق — سفارش پرداخت‌نشده قابل پرداخت است (پیام ۲۷) */}
               {data.kind === 'SERVICE' && data.status === 'PENDING_PAYMENT' && !data.needsExpertise && (
                 <>
-                  <Button className="w-full font-bold gap-2" onClick={() => setPayOpen(true)}>
+                  {/* پیام ۵۹: صفحهٔ پرداخت واقعی — درگاه بانکی یا کارت‌به‌کارت واقعی */}
+                  <Button className="w-full font-extrabold gap-2" disabled={goPayBusy} onClick={goPayPage}>
+                    {goPayBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                    {fa ? 'پرداخت آنلاین — صفحهٔ پرداخت امن' : 'Online payment — secure page'}
+                  </Button>
+                  <Button className="w-full font-bold gap-2" variant="outline" onClick={() => setPayOpen(true)}>
                     <CreditCard className="h-4 w-4" />
                     {t('payPendingBtn', lang)}
                   </Button>

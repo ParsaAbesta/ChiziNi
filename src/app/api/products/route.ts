@@ -51,7 +51,10 @@ export async function GET() {
   }
 
   try {
-    const { data, state } = await cachedJson('products:v1', 2 * 60_000, async () => {
+    // پیام ۵۹ (سرعت): محاسبهٔ کامل این مسیر در سرد‌ترین حالت ~۸ ثانیه طول می‌کشد —
+    // TTL کش درون-isolate از ۲ دقیقه به ۱۰ دقیقه رفت تا مشتری کمتر به محاسبهٔ سرد بخورد؛
+    // قیمت کالا مقیاس روزانه دارد و گیت تازگی (priceDate) همچنان ملاک نمایش است.
+    const { data, state } = await cachedJson('products:v1', 10 * 60_000, async () => {
       const cutoff = freshCutoffJalaliKey(s.PRICE_FRESH_FROM);
       const minInvoice = parseInt(s.MIN_INVOICE_AMOUNT || '5000000', 10) || 5000000;
       const courierSmall = parseInt(s.COURIER_FEE_SMALL || '250000', 10) || 250000;
@@ -128,12 +131,8 @@ export async function GET() {
           stockDate: policy.freshestStockAt,
           offersCount: policy.storeCount, // تعداد فروشگاه‌های معتبر مقایسه‌شده
           sellBaseStore: policy.sellBaseStore, // «میانهٔ N فروشگاه معتبر»
-          storePrices: policy.storePrices.map((w) => ({
-            name: w.name,
-            price: w.price,
-            stockQty: w.stockQty,
-            shamsi: w.shamsi ?? null,
-          })), // لیست شفاف قیمت فروشگاه‌های معتبر — دادهٔ تأمین انبار در رابط عمومی نمی‌آید
+          // پیام ۵۹ (سرعت): storePrices حذف شد — رابط عمومی از آن استفاده نمی‌کرد
+          // و حجم پاسخ را چند برابر می‌کرد؛ دادهٔ شفافیت در پنل ادمین موجود است.
           courierFee,
           priceHint:
             p.section === 'SOFTWARE' || p.section === 'OWN'
@@ -162,7 +161,7 @@ export async function GET() {
         },
       };
     });
-    return NextResponse.json(data, { headers: cacheHeaders(state, 120, 3600) });
+    return NextResponse.json(data, { headers: cacheHeaders(state, 300, 3600) });
   } catch (e) {
     return NextResponse.json(
       { products: [], goods: [], software: [], own: [], error: e instanceof Error ? e.message.slice(0, 160) : 'خطا' },

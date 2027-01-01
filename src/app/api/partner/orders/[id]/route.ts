@@ -41,7 +41,7 @@ async function recalcOrder(orderId: string) {
   });
 }
 
-/** PATCH /api/partner/orders/[id] — اصلاح فاکتور قبل از «پایان کار» (تعداد اقلام + توضیحات متفرقه) */
+/** PATCH /api/partner/orders/[id] — اصلاح فاکتور تا قبل از «پایان کار» (تعداد اقلام + توضیحات متفرقه) */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await getPartnerSession();
   if (!s) return partnerUnauthorized();
@@ -50,8 +50,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const order = await assignedOrderFor(s.id, id);
   if (!order) return NextResponse.json({ error: 'NOT_FOUND', message: 'سفارش یافت نشد یا به شما تخصیص نیافته است' }, { status: 404 });
-  if (order.status !== 'SCHEDULED' && order.status !== 'IN_PROGRESS') {
-    return NextResponse.json({ error: 'LOCKED', message: 'اصلاح فاکتور فقط قبل از «پایان کار» و در وضعیت هماهنگ‌شده/در حال انجام ممکن است' }, { status: 409 });
+  // پیام ۵۹ (دستور مالک): «فاکتور مشتری تا قبل از پایان کار، توسط همکار قابل تغییر باشد» —
+  // همهٔ وضعیت‌های قبل از پایان کار (PENDING_PAYMENT | PAID | EXPERT_REVIEW | SCHEDULED | IN_PROGRESS)
+  // قابل اصلاح هستند؛ فقط پس از پایان کار (DONE) و لغو و تسویه قفل می‌شود.
+  const EDITABLE_STATUSES = ['PENDING_PAYMENT', 'PAID', 'EXPERT_REVIEW', 'SCHEDULED', 'IN_PROGRESS'];
+  if (!EDITABLE_STATUSES.includes(order.status)) {
+    return NextResponse.json({ error: 'LOCKED', message: 'اصلاح فاکتور فقط تا قبل از «پایان کار» ممکن است؛ پس از پایان کار یا لغو سفارش قفل می‌شود' }, { status: 409 });
   }
   if (order.fundsState === 'RELEASED' || order.settledAt) {
     return NextResponse.json({ error: 'LOCKED', message: 'این فاکتور تسویه شده است و قابل تغییر نیست' }, { status: 409 });

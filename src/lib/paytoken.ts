@@ -3,6 +3,8 @@
 // (/admin/paytoken) دقیقاً همان قواعد را اجرا کند: گارد موبایل، وضعیت قابل پرداخت،
 // سقف ۸ توکن فعال با ابطال قدیمی‌ترین‌ها، انقضای ۵ تا ۱۴۴۰ دقیقه.
 // لینک پرداخت: https://www.chizini.ir/pay/<token> — صفحهٔ پرداخت مشتری با درگاه انتخابی.
+// پیام ۵۹: پشتیبانی کامل سفارش کالا (CNP-/ASP-) — مشتری میز کالا هم به صفحهٔ پرداخت
+// واقعی منتقل می‌شود؛ توکن/پرداخت با productOrderId به ProductOrder می‌نشیند.
 import { db } from '@/lib/db';
 import { ORDER_STATUS } from '@/lib/constants';
 
@@ -23,8 +25,43 @@ export function newPayToken(): string {
   return (a + b).slice(0, 32);
 }
 
+/** کد سفارش خدمات (AS-/CN-) یا سفارش کالا (CNP-/ASP- قدیمی) */
+export function isProductOrderCode(code: string): boolean {
+  return /^(CNP|ASP)-\d{6}$/.test(code);
+}
+
 export function isValidOrderCode(code: string): boolean {
-  return /^(CN|AS)-\d{6}$/.test(code);
+  return /^(CN|AS)-\d{6}$/.test(code) || isProductOrderCode(code);
+}
+
+/** واکشی سفارش (خدمات یا کالا) بر پایهٔ پیشوند کد + موبایل مشتری */
+export async function orderForPayToken(code: string): Promise<{
+  kind: 'SERVICE' | 'PRODUCT';
+  id: string;
+  code: string;
+  total: number;
+  mobile: string;
+  fullName: string;
+  payableStatus: string;
+  status: string;
+} | null> {
+  if (isProductOrderCode(code)) {
+    const po = await db.productOrder.findUnique({ where: { code } });
+    if (!po) return null;
+    return {
+      kind: 'PRODUCT', id: po.id, code: po.code, total: po.total,
+      mobile: po.mobile, fullName: po.fullName, status: po.status,
+      // سفارش کالا تا قبل از تأیید پرداخت (PENDING) قابل پرداخت است
+      payableStatus: 'PENDING',
+    };
+  }
+  const o = await db.order.findUnique({ where: { code }, include: { customer: { select: { mobile: true, fullName: true } } } });
+  if (!o) return null;
+  return {
+    kind: 'SERVICE', id: o.id, code: o.code, total: o.total,
+    mobile: o.customer.mobile, fullName: o.customer.fullName, status: o.status,
+    payableStatus: ORDER_STATUS.PENDING_PAYMENT,
+  };
 }
 
 export function isValidMobile(mobile: string): boolean {
@@ -50,33 +87,34 @@ export interface PayTokenRow {
   amount?: number;
 }
 
-/** ساخت توکن پرداخت — گاردها: سفارش + موبایل مشتری باید منطبق و PENDING_PAYMENT باشد */
+/** ساخت توکن پرداخت — گاردها: سفارش + موبایل مشتری باید منطبق و قابل پرداخت باشد */
 export async function createPayToken(params: {
   code: string;
   mobile: string;
   gateway: string;
   ttlMinutes: number;
-  createdBy: string; // API | ADMIN
+  createdBy: string; // API | ADMIN | CUSTOMER
   base: string; // https://www.chizini.ir
 }): Promise<{ ok: boolean; status: number; error?: string; message?: string; row?: PayTokenRow; capped?: number; expiresAt?: string }> {
   const code = params.code.trim().toUpperCase();
   const mobile = params.mobile.trim();
-  if (!isValidOrderCode(code)) return { ok: false, status: 400, error: 'INVALID_PARAMS', message: 'کد سفارش باید به شکل AS-XXXXXX باشد' };
+  if (!isValidOrderCode(code)) return { ok: false, status: 400, error: 'INVALID_PARAMS', message: 'کد سفارش نامعتبر است (AS-/CN-/CNP-XXXXXX)' };
   if (!isValidMobile(mobile)) return { ok: false, status: 400, error: 'INVALID_PARAMS', message: 'شمارهٔ موبایل باید ۱۱ رقم و با 09 شروع شود' };
   const gateway = normalizeGateway(params.gateway);
   const ttlMinutes = clampTtlMinutes(params.ttlMinutes);
 
-  const order = await db.order.findUnique({ where: { code }, include: { customer: true } });
-  if (!order || order.customer.mobile !== mobile) {
+  const target = await orderForPayToken(code);
+  if (!target || target.mobile !== mobile) {
     return { ok: false, status: 404, error: 'NOT_FOUND', message: 'سفارش با این کد و موبایل یافت نشد' };
   }
-  if (order.status !== ORDER_STATUS.PENDING_PAYMENT) {
-    return { ok: false, status: 409, error: 'NOT_PAYABLE', message: `این سفارش در وضعیت قابل پرداخت نیست (وضعیت: ${order.status})` };
+  if (target.status !== target.payableStatus) {
+    return { ok: false, status: 409, error: 'NOT_PAYABLE', message: `این سفارش در وضعیت قابل پرداخت نیست (وضعیت: ${target.status})` };
   }
 
   // سقف توکن‌های فعال — قدیمی‌ترین باطل می‌شود
+  const tokenWhere = target.kind === 'PRODUCT' ? { productOrderId: target.id } : { orderId: target.id };
   const active = await db.payToken.findMany({
-    where: { orderId: order.id, revokedAt: null, expiresAt: { gt: new Date() } },
+    where: { ...tokenWhere, revokedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: 'asc' },
   });
   let capped = 0;
@@ -88,7 +126,13 @@ export async function createPayToken(params: {
   const token = newPayToken();
   const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
   await db.payToken.create({
-    data: { token, orderId: order.id, gateway, createdBy: params.createdBy, expiresAt },
+    data: {
+      token,
+      gateway,
+      createdBy: params.createdBy,
+      expiresAt,
+      ...(target.kind === 'PRODUCT' ? { productOrderId: target.id } : { orderId: target.id }),
+    },
   });
 
   const base = params.base.replace(/\/$/, '');
@@ -100,8 +144,8 @@ export async function createPayToken(params: {
     row: {
       token,
       payUrl: `${base}/pay/${token}`,
-      code: order.code,
-      amount: order.total,
+      code: target.code,
+      amount: target.total,
       gateway,
       gatewayFa: PAYTOKEN_GATEWAY_FA[gateway] ?? gateway,
       expiresAt: expiresAt.toISOString(),
@@ -118,20 +162,21 @@ export async function listPayTokens(params: { code: string; mobile: string; base
   if (!isValidOrderCode(code) || !isValidMobile(mobile)) {
     return { ok: false, status: 400, error: 'INVALID_PARAMS', message: 'کد سفارش و موبایل معتبر لازم است' };
   }
-  const order = await db.order.findUnique({ where: { code }, include: { customer: true } });
-  if (!order || order.customer.mobile !== mobile) {
+  const target = await orderForPayToken(code);
+  if (!target || target.mobile !== mobile) {
     return { ok: false, status: 404, error: 'NOT_FOUND', message: 'سفارش با این کد و موبایل یافت نشد' };
   }
   const base = params.base.replace(/\/$/, '');
+  const tokenWhere = target.kind === 'PRODUCT' ? { productOrderId: target.id } : { orderId: target.id };
   const tokens = await db.payToken.findMany({
-    where: { orderId: order.id, revokedAt: null, expiresAt: { gt: new Date() } },
+    where: { ...tokenWhere, revokedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: 'desc' },
   });
   return {
     ok: true,
     status: 200,
-    code: order.code,
-    statusFlag: order.status,
+    code: target.code,
+    statusFlag: target.status,
     tokens: tokens.map((t) => ({
       token: t.token,
       payUrl: `${base}/pay/${t.token}`,
@@ -161,12 +206,13 @@ export async function revokePayTokens(params: { token?: string; code?: string; m
   }
 
   if (isValidOrderCode(code) && isValidMobile(mobile)) {
-    const order = await db.order.findUnique({ where: { code }, include: { customer: true } });
-    if (!order || order.customer.mobile !== mobile) {
+    const target = await orderForPayToken(code);
+    if (!target || target.mobile !== mobile) {
       return { ok: false, status: 404, error: 'NOT_FOUND', message: 'سفارش با این کد و موبایل یافت نشد' };
     }
+    const tokenWhere = target.kind === 'PRODUCT' ? { productOrderId: target.id } : { orderId: target.id };
     const res = await db.payToken.updateMany({
-      where: { orderId: order.id, revokedAt: null },
+      where: { ...tokenWhere, revokedAt: null },
       data: { revokedAt: now },
     });
     return { ok: true, status: 200, revoked: res.count };

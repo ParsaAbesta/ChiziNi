@@ -13,6 +13,7 @@ import { money, faDigits, curLabel, ServiceIconView, svcDesc, svcName, type Serv
 import { ArtTile, ArtWatermark, subjectForService } from './artwork'; // پیام ۲۷ (v11): آیکون طراحی‌شدهٔ هر خدمت
 import { normalizeFa, scoreDoc, rankDocs, preNormDoc, prepareQuery, SEARCH_MIN_SCORE } from '@/lib/searchEngine'; // پیام ۳۳/۳۵: موتور مشترک جستجو
 import { MIZKALA_PUBLIC_ENABLE } from '@/lib/constants'; // پیام ۳۱/۳۳: چیپ «کالاهای مرتبط» فقط وقتی میز کالا روشن است
+import { fetchServicesDesk, fetchProductsDesk } from '@/lib/deskPrefetch'; // پیام ۵۹: واکشی مشترک/پیش‌خوان‌شده میزها
 import { GetAppSection } from './GetApp';
 import SectionHelp from './SectionHelp'; // پیام ۵۰: دکمهٔ راهنمای هر بخش
 import { InquiryNoteButton, PriceDisclaimerBanner } from './PriceInquiry'; // پیام ۴۳: استعلام قیمت روز کنار هر خدمت + بنر توضیحات قیمت در همهٔ دسته‌ها
@@ -645,10 +646,10 @@ export default function Catalog() {
     return () => clearTimeout(id);
   }, [q]);
 
+  // پیام ۵۹ (سرعت): واکشی مشترک/پیش‌خوان‌شده — همان Promise که پیش‌خوانی اپ گرفته است
   const fetchServices = useCallback((ed: 'IRAN' | 'WORLD') => {
-    fetch(`/api/services?edition=${ed}`)
-      .then((r) => r.json())
-      .then((d) => setServices(d.services ?? []))
+    fetchServicesDesk(ed)
+      .then((d) => setServices((d.services as ServiceLite[]) ?? []))
       .catch(() => setServices([]));
   }, []);
 
@@ -718,10 +719,10 @@ export default function Catalog() {
   useEffect(() => {
     if (!MIZKALA_PUBLIC_ENABLE || !relatedActive.goodsKw.length || prodLite !== null) return;
     // بارگذاری با تلاش مجدد — خطای گذرای 500 در isolate سرد Cloudflare (بعد از دیپلوی) نباید چیپ‌ها را از بین ببرد
+    // پیام ۵۹ (سرعت): واکشی مشترک میز کالا — درخواست تکراری روی سیم نمی‌رود
     const tryFetch = (left: number) => {
-      fetch('/api/products')
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then((d) => setProdLite([...(d.goods ?? []), ...(d.software ?? [])]))
+      fetchProductsDesk()
+        .then((d) => setProdLite([...((d.goods as ProductLite[]) ?? []), ...((d.software as ProductLite[]) ?? [])]))
         .catch(() => { if (left > 0) setTimeout(() => tryFetch(left - 1), 700); else setProdLite([]); });
     };
     tryFetch(2);

@@ -33,6 +33,7 @@ export default async function PayTokenPage({ params }: { params: Promise<{ token
             payments: { where: { status: 'SUCCESS' }, orderBy: { confirmedAt: 'desc' }, take: 1 },
           },
         },
+        productOrder: { include: { payments: { where: { status: 'SUCCESS' }, orderBy: { confirmedAt: 'desc' }, take: 1 } } },
       },
     })
     .catch(() => null);
@@ -49,32 +50,66 @@ export default async function PayTokenPage({ params }: { params: Promise<{ token
       title: 'لینک منقضی شده است',
       message: `اعتبار این لینک پرداخت تا ${faDate(t.expiresAt)} بود. از پشتیبانی بخواهید لینک جدید بسازد.`,
     };
-  } else if (t.order.status === 'PAID' || t.order.status === 'SCHEDULED' || t.order.status === 'IN_PROGRESS' || t.order.status === 'DONE') {
-    const p = t.order.payments[0];
-    state = {
-      kind: 'paid',
-      title: 'این سفارش قبلاً پرداخت شده است',
-      message: 'نیازی به پرداخت دوباره نیست — مبلغ این سفارش با موفقیت دریافت شده است.',
-      rrn: p?.rrn ?? null,
-      paidAt: p?.confirmedAt ? faDate(p.confirmedAt) : null,
-      amount: t.order.total,
-    };
-  } else if (t.order.status === 'CANCELLED') {
-    state = { kind: 'error', title: 'سفارش لغو شده است', message: 'این سفارش لغو شده و امکان پرداخت آن وجود ندارد.' };
-  } else if (t.order.status === 'EXPERT_REVIEW') {
-    state = { kind: 'error', title: 'سفارش در انتظار کارشناسی است', message: 'پس از نهایی‌شدن کارشناسی و اعلام مبلغ، لینک پرداخت برای شما ارسال می‌شود.' };
+  } else if (t.productOrderId && t.productOrder) {
+    // ─── پیام ۵۹: سفارش کالا (CNP-/ASP-) — پرداخت واقعی میز کالا ───
+    const po = t.productOrder;
+    if (po.status === 'CANCELLED') {
+      state = { kind: 'error', title: 'سفارش لغو شده است', message: 'این سفارش لغو شده و امکان پرداخت آن وجود ندارد.' };
+    } else if (po.status !== 'PENDING') {
+      const p = po.payments[0];
+      state = {
+        kind: 'paid',
+        title: 'این سفارش قابل پرداخت نیست',
+        message: po.status === 'CONFIRMED'
+          ? 'پرداخت این سفارش دریافت شده است — نیازی به پرداخت دوباره نیست.'
+          : 'وضعیت این سفارش تغییر کرده و در همین صفحه قابل پرداخت نیست. برای پرداخت با پشتیبانی تماس بگیرید.',
+        rrn: p?.rrn ?? null,
+        paidAt: p?.confirmedAt ? faDate(p.confirmedAt) : null,
+        amount: po.total,
+      };
+    } else {
+      await db.payToken.update({ where: { id: t.id }, data: { usedAt: new Date() } }).catch(() => {});
+      state = {
+        kind: 'ready',
+        code: po.code,
+        mobile: po.mobile,
+        amount: po.total,
+        gateway: t.gateway,
+        expiresAt: t.expiresAt.toISOString(),
+        customerName: po.fullName,
+      };
+    }
+  } else if (t.order) {
+    const o = t.order;
+    if (o.status === 'PAID' || o.status === 'SCHEDULED' || o.status === 'IN_PROGRESS' || o.status === 'DONE') {
+      const p = o.payments[0];
+      state = {
+        kind: 'paid',
+        title: 'این سفارش قبلاً پرداخت شده است',
+        message: 'نیازی به پرداخت دوباره نیست — مبلغ این سفارش با موفقیت دریافت شده است.',
+        rrn: p?.rrn ?? null,
+        paidAt: p?.confirmedAt ? faDate(p.confirmedAt) : null,
+        amount: o.total,
+      };
+    } else if (o.status === 'CANCELLED') {
+      state = { kind: 'error', title: 'سفارش لغو شده است', message: 'این سفارش لغو شده و امکان پرداخت آن وجود ندارد.' };
+    } else if (o.status === 'EXPERT_REVIEW') {
+      state = { kind: 'error', title: 'سفارش در انتظار کارشناسی است', message: 'پس از نهایی‌شدن کارشناسی و اعلام مبلغ، لینک پرداخت برای شما ارسال می‌شود.' };
+    } else {
+      // ثبت «آخرین ورود موفق» برای گزارش مالک
+      await db.payToken.update({ where: { id: t.id }, data: { usedAt: new Date() } }).catch(() => {});
+      state = {
+        kind: 'ready',
+        code: o.code,
+        mobile: o.customer.mobile,
+        amount: o.total,
+        gateway: t.gateway,
+        expiresAt: t.expiresAt.toISOString(),
+        customerName: o.customer.fullName,
+      };
+    }
   } else {
-    // ثبت «آخرین ورود موفق» برای گزارش مالک
-    await db.payToken.update({ where: { id: t.id }, data: { usedAt: new Date() } }).catch(() => {});
-    state = {
-      kind: 'ready',
-      code: t.order.code,
-      mobile: t.order.customer.mobile,
-      amount: t.order.total,
-      gateway: t.gateway,
-      expiresAt: t.expiresAt.toISOString(),
-      customerName: t.order.customer.fullName,
-    };
+    state = { kind: 'error', title: 'لینک پرداخت یافت نشد', message: 'این لینک اشتباه وارد شده یا حذف شده است. برای دریافت لینک جدید با پشتیبانی چیزی‌نی در تماس باشید.' };
   }
 
   return (

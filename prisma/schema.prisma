@@ -134,8 +134,10 @@ model OrderEvent {
 // ─── پرداخت ───────────────────────────────────────────────
 model Payment {
   id          String    @id @default(cuid())
-  orderId     String
-  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId     String?   // پیام ۵۹: سفارش خدمات (AS-/CN-) — یا خالی برای سفارش کالا
+  order       Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productOrderId String? // پیام ۵۹: سفارش کالا (CNP-/ASP-) — پرداخت واقعی میز کالا هم از درگاه
+  productOrder   ProductOrder? @relation("PaymentProductOrder", fields: [productOrderId], references: [id], onDelete: Cascade)
   method      String    // GATEWAY | CARD_TRANSFER
   status      String    @default("PENDING") // PENDING | SUCCESS | FAILED | AWAITING_ADMIN
   amount      Int
@@ -150,10 +152,12 @@ model Payment {
 model PayToken {
   id        String    @id @default(cuid())
   token     String    @unique // رشتهٔ تصادفی ۳۲ نویسه‌ای داخل URL
-  orderId   String
-  order     Order     @relation("PayTokenOrder", fields: [orderId], references: [id], onDelete: Cascade)
-  gateway   String    @default("shaparak") // shaparak | zarinpal | idpay
-  createdBy String    @default("API") // API | ADMIN
+  orderId   String?   // پیام ۵۹: سفارش خدمات (AS-/CN-) — یا خالی برای سفارش کالا
+  order     Order?    @relation("PayTokenOrder", fields: [orderId], references: [id], onDelete: Cascade)
+  productOrderId String? // پیام ۵۹: سفارش کالا (CNP-/ASP-) — صفحهٔ پرداخت واقعی میز کالا
+  productOrder   ProductOrder? @relation("PayTokenProductOrder", fields: [productOrderId], references: [id], onDelete: Cascade)
+  gateway   String    @default("zibal") // zibal | zarinpal
+  createdBy String    @default("API") // API | ADMIN | CUSTOMER
   revokedAt DateTime?
   usedAt    DateTime? // آخرین ورود موفق به صفحهٔ پرداخت
   expiresAt DateTime // انقضای لینک (پیش‌فرض ۳۰ دقیقه — حداکثر ۲۴ ساعت)
@@ -430,6 +434,8 @@ model ProductOrder {
   stages     InvoiceStage[]
   coordinations CoordinationLog[]
   items      ProductOrderItem[] // پیام ۵۸: سفارش چندکالایی از جستجوی تیک‌خور میز کالا
+  payments   Payment[] @relation("PaymentProductOrder") // پیام ۵۹: پرداخت واقعی کالا
+  payTokens  PayToken[] @relation("PayTokenProductOrder") // پیام ۵۹: لینک صفحهٔ پرداخت واقعی کالا
 }
 
 // ─── پیام ۵۸ (۱۴۰۵/۱۰/۱۲): ردیف‌های یک سفارش چندکالایی میز کالا ──

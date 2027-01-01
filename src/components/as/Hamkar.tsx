@@ -1,11 +1,11 @@
 'use client';
 
 // ─── v1.0.1: پنل همکار و معرف (مسیر مستقل /hamkar) ─────────────────────────
-// همکار (HAMKAR): داشبورد درآمد + سفارش‌های تخصیص‌یافته (اصلاح فاکتور قبل از «پایان کار»
+// همکار (HAMKAR): داشبورد درآمد + سفارش‌های تخصیص‌یافته (اصلاح فاکتور تا قبل از «پایان کار»
+//                 — پیام ۵۹: همهٔ وضعیت‌های قبل از پایان کار ویرایش‌پذیر است
 //                 + اعلان نوتیفیکیشن سفارش جدید) + پیام/گزارش + کیف پول + تنظیمات
 // معرف (MOAREF) و مدیر (OWNER/OwnerCode): همهٔ تب‌ها به‌جز سفارش‌ها
-// کد معرف + QR اختصاصی هر شخص → لینک /join?ref=CODE — پورسانت حجمی:
-//   همکار: هر ۵ میلیارد تومان → ۱۰ میلیون | معرف: هر ۱ میلیارد تومان → ۱ میلیون
+// کد معرف + QR اختصاصی هر شخص → لینک /join?ref=CODE — پورسانت حجمی طبق قواعد پنل
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -451,7 +451,11 @@ function OrdersTab({ fa }: { fa: boolean }) {
 }
 
 function OrderCard({ o, fa, onChanged }: { o: POrder; fa: boolean; onChanged: () => void }) {
-  const editable = (o.status === 'SCHEDULED' || o.status === 'IN_PROGRESS') && !o.settled && o.fundsState !== 'RELEASED';
+  // پیام ۵۹ (دستور مالک): فاکتور مشتری تا قبل از «پایان کار» قابل تغییر است —
+  // همهٔ وضعیت‌های قبل از DONE ویرایش تعداد + توضیحات دارند؛ فقط پایان‌کار/لغو/تسویه قفل است
+  const editable = !['DONE', 'CANCELLED'].includes(o.status) && !o.settled && o.fundsState !== 'RELEASED';
+  // دکمهٔ «پایان کار» فقط در هماهنگ‌شده/در حال انجام — در وضعیت‌های قبل از آن فاکتور ویرایش‌پذیر است ولی کار تمام نشده
+  const canFinish = o.status === 'SCHEDULED' || o.status === 'IN_PROGRESS';
   const [qtys, setQtys] = useState<Record<string, number>>(() => Object.fromEntries(o.items.map((it) => [it.id, it.qty])));
   const [notes, setNotes] = useState(o.miscNotes ?? '');
   const [busy, setBusy] = useState(false);
@@ -516,12 +520,12 @@ function OrderCard({ o, fa, onChanged }: { o: POrder; fa: boolean; onChanged: ()
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={fa ? 'توضیحات متفرقه / گزارش نصب…' : 'Notes…'} />
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" disabled={busy || !changed} onClick={save}>{fa ? 'ذخیرهٔ اصلاح فاکتور' : 'Save invoice'}</Button>
-              <Button size="sm" className="gap-1.5" disabled={busy} onClick={finish}><CheckCircle2 className="h-3.5 w-3.5" /> {fa ? 'پایان کار' : 'Finish work'}</Button>
+              {canFinish && <Button size="sm" className="gap-1.5" disabled={busy} onClick={finish}><CheckCircle2 className="h-3.5 w-3.5" /> {fa ? 'پایان کار' : 'Finish work'}</Button>}
             </div>
-            <p className="text-[11px] text-muted-foreground">{fa ? 'اصلاح فاکتور فقط قبل از زدن «پایان کار» ممکن است؛ پس از پایان کار، مبلغ در کیف پول چیزی‌نی تا تائید نهایی مدیر می‌ماند.' : 'Edit before finishing; funds stay in ChiziNi wallet until final approval.'}</p>
+            <p className="text-[11px] text-muted-foreground">{fa ? 'اصلاح فاکتور تا قبل از زدن «پایان کار» ممکن است؛ پس از پایان کار، مبلغ در کیف پول چیزی‌نی تا تائید نهایی مدیر می‌ماند.' : 'Editable until “finish work”; funds stay in ChiziNi wallet until final approval.'}</p>
           </>
         ) : (
-          <p className="text-[11px] text-muted-foreground">{fa ? 'این فاکتور قفل است (پایان کار ثبت شده یا تسویه شده).' : 'Invoice locked.'}</p>
+          <p className="text-[11px] text-muted-foreground">{fa ? 'این فاکتور قفل است (پایان کار ثبت شده یا تسویه یا لغو شده).' : 'Invoice locked.'}</p>
         )}
       </CardContent>
     </Card>

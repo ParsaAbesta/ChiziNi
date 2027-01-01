@@ -211,23 +211,25 @@ export default function OrderWizard() {
     if (payMethod === 'GATEWAY') {
       const code = await submitOrder();
       if (!code) return;
-      // پیام ۵۱ — درگاه واقعی فقط (PSP زیبال/زرین‌پال) — ریدایرکت + callback
+      // پیام ۵۹ — مشتری همیشه به «صفحهٔ پرداخت واقعی» /pay/<token> منتقل می‌شود:
+      // با مرچنت کانفیگ‌شده، همان صفحه به درگاه واقعی زیبال/زرین‌پال وصل است؛
+      // بدون مرچنت، مسیر واقعی کارت‌به‌کارت (تأیید ادمین) همان‌جا در دسترس است.
       try {
         setBusyPay(true);
         const res = await fetch('/api/payments', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'gateway-start', code, mobile: info.mobile.trim() }),
+          body: JSON.stringify({ action: 'pay-page', code, mobile: info.mobile.trim() }),
         });
         const d = await res.json();
-        if (!res.ok || !d.redirectUrl) throw new Error(d.message ?? 'آغاز پرداخت ناموفق بود');
-        window.location.href = d.redirectUrl;
-        return; // پس از callback به /pay-result برمی‌گردیم
+        if (!res.ok || !d.payUrl) throw new Error(d.message ?? 'آغاز پرداخت ناموفق بود');
+        window.location.href = d.payUrl;
+        return; // پس از پرداخت/کال‌بک به رسید برمی‌گردیم
       } catch (e) {
         setBusyPay(false);
         toast.error(e instanceof Error ? e.message : t('errGeneric', lang));
         setDoneCode(code);
-        finish(code); // پیام ۵۱: هیچ شبیه‌سازی وجود ندارد — سفارش ثبت می‌ماند؛ پرداخت از پیگیری سفارش (کارت‌به‌کارت) انجام می‌شود
+        finish(code); // سفارش ثبت می‌ماند؛ پرداخت از پیگیری سفارش هم ممکن است
         return;
       }
     } else {

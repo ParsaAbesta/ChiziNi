@@ -20,6 +20,7 @@ import Contact from './Contact';
 import Join from './Join';
 import Admin from './Admin';
 import Hamkar from './Hamkar'; // v1.0.1 — پنل همکار/معرف
+import { prefetchDesks } from '@/lib/deskPrefetch'; // پیام ۵۹: پیش‌خوانی میزها برای سرعت لود
 // پیام ۳۳: چت‌بات «پشتیبانی هوشمند» به‌کلی از سایت حذف شد (حذف دخالت هوش مصنوعی به دستور مالک)
 import GetAppButton from './GetApp';
 import PartnerStores from './PartnerStores'; // پیام ۴۳ — ثبت فروشگاه همکار (مانند ترب)
@@ -334,6 +335,12 @@ function Footer() {
 
 export default function AsApp({ initialView }: { initialView?: View } = {}) {
   const { view, edition, setEdition, setLang, setView } = useAs();
+
+  // پیام ۵۹ (سرعت): پیش‌خوانی دادهٔ میز خدمات و میز کالا در فرصت بیکاری مرورگر —
+  // وقتی کاربر میز را باز می‌کند داده از پیش آماده است («میزها دیر load می‌شوند»)
+  useEffect(() => {
+    prefetchDesks();
+  }, []);
 
   // پیام ۳۵: پس از رفرش، کاربر روی همان صفحه می‌ماند — صفحه به خانه «نمی‌پرد»
   // پیام ۴۰: اولویت با هش آدرس است (#services و…) تا لینک عمقی هم کار کند؛ بعد localStorage

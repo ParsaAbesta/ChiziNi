@@ -50,7 +50,7 @@ export async function GET(req: Request) {
           updatedAt: s.updatedAt, // تازگی قیمت/اطلاعات خدمت — درخواست مالک (گزارش تازگی قیمت‌ها)
           // پیام ۵۲: قیمت روز خدمت — null برای خدمات کارشناسی/درصدی (مثل استعلام)
           priceToday: s.isMisc || s.percentValue != null ? null : Math.round((s.baseRate * factors * (1 + SERVICE_MARKUP_PCT)) / 1000) * 1000,
-          details: s.details.map((d) => ({ id: d.id, nameFa: d.nameFa, nameEn: d.nameEn, price: d.price, createdAt: d.createdAt })),
+          details: s.details.map((d) => ({ id: d.id, nameFa: d.nameFa, nameEn: d.nameEn, price: d.price })), // پیام ۵۹: createdAt حذف شد — مصرف‌کننده نداشت و حجم پاسخ را می‌زد
         })),
       };
     });
