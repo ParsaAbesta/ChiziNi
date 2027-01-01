@@ -281,6 +281,7 @@ model Product {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   orderItems ProductOrder[]
+  orderItemRows ProductOrderItem[] // پیام ۵۸: ردیف‌های سفارش چندکالایی
   priceProposals ProductPriceProposal[]
   offers     ProductOffer[]
 }
@@ -428,6 +429,22 @@ model ProductOrder {
   services   ProductOrderService[]
   stages     InvoiceStage[]
   coordinations CoordinationLog[]
+  items      ProductOrderItem[] // پیام ۵۸: سفارش چندکالایی از جستجوی تیک‌خور میز کالا
+}
+
+// ─── پیام ۵۸ (۱۴۰۵/۱۰/۱۲): ردیف‌های یک سفارش چندکالایی میز کالا ──
+// نتیجهٔ مستقیم جستجوی میز کالا با تیک‌زدن: مشتری چند کالا را تیک می‌زند و با یک
+// فرم/یک کد سفارش (CNP-) ثبت می‌شود؛ productId روی سرِ سفارش = کالای نخست (سازگاری قدیمی).
+model ProductOrderItem {
+  id             String       @id @default(cuid())
+  productOrderId String
+  productOrder   ProductOrder @relation(fields: [productOrderId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product      @relation(fields: [productId], references: [id])
+  nameFa         String // اسنپ‌شات نام کالا در لحظهٔ سفارش
+  qty            Int          @default(1)
+  unitPrice      Int // قیمت فروش پایهٔ همان کالا در لحظهٔ ثبت
+  createdAt      DateTime     @default(now())
 }
 
 // ─── پیام ۱۱: سفارش خدمات (نصب، راه‌اندازی و ...) کنار سفارش خرید ──

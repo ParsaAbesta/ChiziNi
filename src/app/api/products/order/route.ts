@@ -20,8 +20,13 @@ export const dynamic = 'force-dynamic';
 //          | پیک | حداقل فاکتور ۵٬۰۰۰٬۰۰۰ تومان | خرید از ارزان‌ترین انبار (محرمانه)
 //          | تخفیف خرید اول با کد معرف = ۲۰۰٬۰۰۰ تومان ثابت (به‌جای درصد)
 const schema = z.object({
-  productKey: z.string().trim().min(2).max(80),
+  productKey: z.string().trim().min(2).max(80).optional(), // پیام ۵۸: با items[] اختیاری می‌شود
   qty: z.number().int().min(1).max(99),
+  // پیام ۵۸: سفارش چندکالایی از جستجوی تیک‌خور میز کالا — یک فرم، یک کد سفارش، چند کالا
+  items: z.array(z.object({
+    productKey: z.string().trim().min(2).max(80),
+    qty: z.number().int().min(1).max(99),
+  })).min(1).max(20).optional(),
   fullName: z.string().trim().min(3).max(120),
   mobile: z.string().trim().regex(/^09\d{9}$/, 'تلفن همراه باید با ۰۹ شروع شده و ۱۱ رقم باشد'),
   address: z.string().trim().min(10).max(600),
@@ -63,11 +68,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'INVALID_INPUT', message: msg }, { status: 400 });
   }
   const d = parsed.data;
-
-  const product = await db.product.findUnique({ where: { key: d.productKey } });
-  if (!product || !product.active || product.priceStatus === 'FROZEN') {
-    return NextResponse.json({ error: 'NOT_AVAILABLE', message: 'این کالا در حال حاضر قابل سفارش نیست' }, { status: 400 });
+  // پیام ۵۸: items[] (چندکالایی) یا تک‌کالای قدیمی — هر دو مسیر یکسان پردازش می‌شوند
+  const rawItems = d.items?.length ? d.items : d.productKey ? [{ productKey: d.productKey, qty: d.qty }] : null;
+  if (!rawItems) {
+    return NextResponse.json({ error: 'INVALID_INPUT', message: 'کالا یا فهرست کالاها مشخص نشده است' }, { status: 400 });
   }
+  // حذف تکراری‌ها (همان کالا با چند ردیف → جمع تعداد)
+  const merged = new Map<string, number>();
+  for (const it of rawItems) merged.set(it.productKey, (merged.get(it.productKey) ?? 0) + it.qty);
+  const wantedItems = [...merged.entries()].map(([productKey, qty]) => ({ productKey, qty }));
 
   const s = sGate; // همان تنظیمات خوانده‌شده در گیت بالا — یک خوانش، بدون دوباره‌کاری
   const minInvoice = parseInt(s.MIN_INVOICE_AMOUNT || '5000000', 10) || 5000000;
@@ -75,40 +84,64 @@ export async function POST(req: Request) {
   const courierSmall = parseInt(s.COURIER_FEE_SMALL || '250000', 10) || 250000;
   const courierHeavy = parseInt(s.COURIER_FEE_HEAVY || '750000', 10) || 750000;
   const cutoff = freshCutoffJalaliKey(s.PRICE_FRESH_FROM);
-  // پلن ۲٫۱: فروش کالا = میانهٔ فروشگاه‌های معتبر + حاشیهٔ شفاف ۵–۸٪
-
-  // پایهٔ فروش — همان موتور میز کالا (پلن ۱۹: مرجع بازار − ۱٬۰۰۰ تومان، فقط افزایش؛
-  // در نبود مرجع معتبر، قیمت ثبت‌شده) — هم‌روال با فهرست عمومی /api/products
-  const offers = await db.productOffer.findMany({ where: { productId: product.id, active: true } });
-  // پیام ۴۲ب: حاشیهٔ شفاف از تنظیماتِ خوانده‌شدهٔ بالا — بدون خوانش اضافه
+  // پلن ۲٫۱: فروش کالا = میانهٔ فروشگاه‌های معتبر + حاشیهٔ شفاف ۵–۸٪ — پیام ۴۲ب: از تنظیمات، بدون خوانش اضافه
   const marginOrder = Math.min(
     Math.max(parseFloat(s.GOODS_MARGIN_PCT || '6') || 6, parseFloat(s.GOODS_MARGIN_PCT_MIN || '5') || 5),
     parseFloat(s.GOODS_MARGIN_PCT_MAX || '8') || 8,
   );
-  const policy = await computeOfferPolicy(
-    offers.map((o) => ({
-      side: (o.side as 'STORE' | 'WAREHOUSE') ?? 'STORE',
-      offeredPrice: o.offeredPrice,
-      negotiatedPrice: o.negotiatedPrice,
-      stockQty: o.stockQty,
-      storeName: o.storeName,
-      fetchedAt: o.fetchedAt,
-      active: o.active,
-      shamsi: o.fetchedShamsi,
-    })),
-    { marginPct: marginOrder }
-  );
-  const gsb = await goodsSellBase({ price: product.price, refPrice: product.refPrice, priceDate: product.priceDate, basePrice: product.basePrice }, policy, cutoff, marginOrder); // پیام ۵۲: هم‌روال با فهرست عمومی
-  const sellBase = gsb.base;
+
+  // پایهٔ فروش — همان موتور میز کالا (پلن ۱۹: مرجع بازار − ۱٬۰۰۰ تومان، فقط افزایش؛
+  // در نبود مرجع معتبر، قیمت ثبت‌شده) — هم‌روال با فهرست عمومی /api/products
+  // پیام ۵۸: برای سفارش چندکالایی، پایهٔ فروش و کلاس پیکِ «هر» کالا جداگانه محاسبه می‌شود
+  const computedItems: Array<{
+    product: NonNullable<Awaited<ReturnType<typeof db.product.findUnique>>>;
+    sellBase: number;
+    qty: number;
+    courierFee: number;
+    lineTotal: number;
+    buyUnit: number;
+  }> = [];
+  for (const it of wantedItems) {
+    const product = await db.product.findUnique({ where: { key: it.productKey } });
+    if (!product || !product.active || product.priceStatus === 'FROZEN') {
+      return NextResponse.json({ error: 'NOT_AVAILABLE', message: `کالای «${it.productKey}» در حال حاضر قابل سفارش نیست` }, { status: 400 });
+    }
+    const offers = await db.productOffer.findMany({ where: { productId: product.id, active: true } });
+    const policy = await computeOfferPolicy(
+      offers.map((o) => ({
+        side: (o.side as 'STORE' | 'WAREHOUSE') ?? 'STORE',
+        offeredPrice: o.offeredPrice,
+        negotiatedPrice: o.negotiatedPrice,
+        stockQty: o.stockQty,
+        storeName: o.storeName,
+        fetchedAt: o.fetchedAt,
+        active: o.active,
+        shamsi: o.fetchedShamsi,
+      })),
+      { marginPct: marginOrder }
+    );
+    const gsb = await goodsSellBase({ price: product.price, refPrice: product.refPrice, priceDate: product.priceDate, basePrice: product.basePrice }, policy, cutoff, marginOrder); // پیام ۵۲: هم‌روال با فهرست عمومی
+    computedItems.push({
+      product,
+      sellBase: gsb.base,
+      qty: it.qty,
+      courierFee: courierFeeFor(product.category, product.section, courierSmall, courierHeavy),
+      lineTotal: gsb.base * it.qty,
+      buyUnit: policy.buyTarget ?? 0,
+    });
+  }
+  const firstItem = computedItems[0];
+  const product = firstItem.product; // سازگاری: کالای نخست روی سرِ سفارش (گزارش‌ها/پنل‌ها)
 
   // محاسبات صفحهٔ پرداخت — پلن ۲٫۱: قیمت فروش = میانهٔ مرجع + حاشیهٔ شفاف (همان sellBase)؛
   // هیچ افزودنی کارشناس/پلتفرم جداگانه روی کالا ندارد؛ پوشش پایه (گارانتی سازنده و حقوق قانونی) رایگان است؛
   // چیزینی کر کالا اختیاری با ۱٪ است (CARE_GOODS_PCT).
-  const goodsTotal = sellBase * d.qty;
+  // پیام ۵۸: جمعِ ردیف‌ها + پیکِ «سنگین‌ترین» کالا + یک تخفیف/حداقل‌فاکتور برای کل سفارش
+  const goodsTotal = computedItems.reduce((sum, it) => sum + it.lineTotal, 0);
   const careGoodsPct = Math.min(Math.max(parseFloat(s.CARE_GOODS_PCT || '1') || 1, 0), 100);
   const careFee = d.care === true ? toThousands((goodsTotal * careGoodsPct) / 100) : 0;
   const markupAmount = careFee;
-  const courierFee = courierFeeFor(product.category, product.section, courierSmall, courierHeavy);
+  const courierFee = computedItems.reduce((mx, it) => Math.max(mx, it.courierFee), 0);
   const servicesTotal = (d.serviceItems ?? []).reduce((sum, i) => sum + i.price * i.qty, 0);
 
   // ─── پلن ۲٫۱: کد معرف در هر سفارش ثبت می‌شود (حق معرف = ۴۰٪ سود چیزینی)؛
@@ -150,8 +183,8 @@ export async function POST(req: Request) {
   const minInvoiceAdj = Math.max(0, minInvoice - beforeMin);
   const total = beforeMin + minInvoiceAdj;
 
-  // خرید از ارزان‌ترین انبار (توافقی) — محرمانه؛ فقط در دیتابیس/گزارش بک‌اند
-  const purchaseAmount = policy.buyTarget ? policy.buyTarget * d.qty : 0;
+  // خرید از ارزان‌ترین انبار (توافقی) — محرمانه؛ فقط در دیتابیس/گزارش بک‌اند — پیام ۵۸: جمع همهٔ ردیف‌ها
+  const purchaseAmount = computedItems.reduce((sum, it) => sum + it.buyUnit * it.qty, 0);
 
   // گارد معرف در بلوک وفاداری بالا انجام شد؛ متغیرها همان‌جا پر می‌شوند
   // کد یکتا CNP-XXXXXX (کدهای قدیمی ASP- پذیرفته می‌مانند)
@@ -167,13 +200,13 @@ export async function POST(req: Request) {
     data: {
       code,
       productId: product.id,
-      qty: d.qty,
-      unitPrice: sellBase,
+      qty: computedItems.reduce((sum, it) => sum + it.qty, 0),
+      unitPrice: firstItem.sellBase,
       total,
       listTotal: goodsTotal,
-      markupPct: gsb.marginPct, // حاشیهٔ شفاف کالا (٪) — پلن ۲٫۱
+      markupPct: marginOrder, // حاشیهٔ شفاف کالا (٪) — پلن ۲٫۱
       expertSharePct: 0, // افزودنی کارشناس حذف شد (پلن ۲٫۱) — حاشیهٔ شفاف جایگزین است
-      platformMarginPct: gsb.marginPct,
+      platformMarginPct: marginOrder,
       markupAmount,
       purchaseAmount,
       courierFee,
@@ -197,8 +230,10 @@ export async function POST(req: Request) {
       notes: d.notes ?? null,
       status: 'PENDING',
       services: { create: (d.serviceItems ?? []).map((i) => ({ title: i.title, price: i.price, qty: i.qty })) },
+      // پیام ۵۸: ردیف‌های سفارش چندکالایی — اسنپ‌شات نام/قیمت هر کالا در لحظهٔ ثبت
+      items: { create: computedItems.map((it) => ({ productId: it.product.id, nameFa: it.product.nameFa, qty: it.qty, unitPrice: it.sellBase })) },
     },
-    include: { services: true },
+    include: { services: true, items: true },
   });
 
   // v1.0.1: ضدکلاهبرداری — ثبت موقعیت سطح شبکهٔ سفارش کالا (بدون ذخیرهٔ IP خام)
@@ -208,7 +243,7 @@ export async function POST(req: Request) {
     'PRODUCT',
     `سفارش کالای جدید ${code} ثبت شد`,
     [
-      `کد سفارش: ${code} | کالا: ${product.nameFa} × ${d.qty.toLocaleString('fa-IR')}`,
+      `کد سفارش: ${code} | ${computedItems.length > 1 ? `سفارش چندکالایی (${computedItems.length} کالا): ` : 'کالا: '}${computedItems.map((it) => `${it.product.nameFa} × ${it.qty.toLocaleString('fa-IR')}`).join(' + ')}`,
       `مشتری: ${d.fullName} (${d.mobile})`,
       `آدرس دقیق: ${d.address} — پلاک ${d.plaque}، طبقه ${d.floor}، واحد ${d.unit}${d.postalCode ? `، کدپستی ${d.postalCode}` : ''}`,
       `مبلغ نهایی: ${total.toLocaleString('fa-IR')} تومان${minInvoiceAdj > 0 ? ` (تعدیل حداقل فاکتور +${minInvoiceAdj.toLocaleString('fa-IR')})` : ''}${loyaltyAmount > 0 ? ` — تخفیف ${pick.src === 'REFERRAL' ? '۲۰۰٬۰۰۰ تومانی خرید اول (کد معرف)' : `وفاداری — سطح ${LOYALTY_LABELS[loyalty.tier].fa}`} −${loyaltyAmount.toLocaleString('fa-IR')}` : ''}`,
@@ -219,8 +254,8 @@ export async function POST(req: Request) {
       `زمان: ${formatJalaliTime(new Date())}`,
     ].filter(Boolean).join('\n')
   );
-  await logActivity('CUSTOMER', `سفارش کالا ${code}`, `کالا: ${product.nameFa} × ${d.qty} | مبلغ: ${total}`);
-  await notifyAdmins('ORDER', `سفارش کالا جدید — ${code}`, `${product.nameFa} × ${d.qty.toLocaleString('fa-IR')} — مبلغ ${total.toLocaleString('fa-IR')} تومان`, '/admin');
+  await logActivity('CUSTOMER', `سفارش کالا ${code}`, `${computedItems.map((it) => `${it.product.nameFa} × ${it.qty}`).join(' + ')} | مبلغ: ${total}`);
+  await notifyAdmins('ORDER', `سفارش کالا جدید — ${code}`, `${computedItems.map((it) => `${it.product.nameFa} × ${it.qty.toLocaleString('fa-IR')}`).join(' + ')} — مبلغ ${total.toLocaleString('fa-IR')} تومان`, '/admin');
   await notifyHamkar('ORDER', `سفارش کالای جدید ثبت شد`, `کد ${code} — وضعیت در تب «سفارش‌های کالا» پنل شما`, '/hamkar');
 
   // پاسخ — شکل دقیق OrderResult در Products.tsx (بدون هیچ سهم محرمانه)
@@ -229,7 +264,7 @@ export async function POST(req: Request) {
     code,
     total,
     goodsTotal,
-    marginPct: gsb.marginPct, // حاشیهٔ شفاف کالا (٪) — پلن ۲٫۱
+    marginPct: marginOrder, // حاشیهٔ شفاف کالا (٪) — پلن ۲٫۱
     careFee, // چیزینی کر کالا (اختیاری)
     markupAmount,
     courierFee,
@@ -246,6 +281,8 @@ export async function POST(req: Request) {
     sheba: paySheba ? (s.SHEBA_RECEIVING || null) : null,
     pol: paySheba ? (s.POL_RECEIVING || null) : null,
     accountName: s.ACCOUNT_NAME || 'چیزی‌نی',
-    nameFa: product.nameFa,
+    nameFa: computedItems.length > 1 ? `${computedItems.length} کالا` : product.nameFa,
+    // پیام ۵۸: ردیف‌های سفارش چندکالایی برای نمایش در رسید
+    items: computedItems.map((it) => ({ nameFa: it.product.nameFa, qty: it.qty, unitPrice: it.sellBase })),
   });
 }

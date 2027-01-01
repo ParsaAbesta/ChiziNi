@@ -13,6 +13,7 @@ import { PRICE_AUDIT_14051001B_ITEMS } from '@/lib/priceaudit-14051001b';
 import { SERVICE_RATE_REFRESH_14051008_ITEMS, SERVICE_DETAIL_REFRESH_14051008_ITEMS } from '@/lib/priceaudit-services-sanjag-14051008';
 import { SERVICE_REGROUP_14051009 } from '@/lib/catalog-regroup-14051009';
 import { PC_REPAIR_CATEGORY, PC_REPAIR_DEACTIVATED_KEYS, PC_REPAIR_SERVICES } from '@/lib/catalog-pc-category-14051010';
+import { SVC_SUBCATS_14051011, SUBCAT_RENAMES_14051011 } from '@/lib/catalog-subcats-14051011'; // پیام ۵۸: زیرگروه‌های نامدار
 import { stockQtyForProduct, warehouseNameForCategory } from '@/lib/catalog1405-stock';
 
 let done = false;
@@ -737,9 +738,53 @@ export async function ensureBootstrap(): Promise<void> {
         }).catch(() => undefined);
       }
     }
+
+    // ۱۵) پیام ۵۸ (۱۴۰۵/۱۰/۱۲) — زیرگروه‌های نامدار همهٔ دسته‌ها + ممیزی دقیق دسته‌بندی
+    //    دستور مالک: «دسته بندی ها را با دقت بیشتری بررسی و دقیقتر دسته بندی کن» +
+    //    «خدمات در تمام دسته ها به این صورت دسته بندی شوند: خدمات کامپیوتری - خدمات پرینتر -
+    //    خدمات مانیتور - خدمات شبکه و...»
+    //    • ۳۸ خدمت بی‌زیرگروهِ «خدمات کامپیوتری» روی ۷ زیرگروه نامدار نشست (قطعات و مادربرد /
+    //      اسمبل و ارتقا / نرم‌افزار و ویندوز / لپ‌تاپ / مانیتور / پرینتر / شبکه)؛
+    //    • خانوادهٔ پرینتر (تعمیر پرینتر، پرینتر و کپی، اسکنر، فکس، پلاتر) از «تعمیرات لوازم /
+    //      ماشین‌های اداری» و «شارژ کارتریج» از زیر «شبکه و سرور» به «خدمات پرینتر» رفت؛
+    //    • تعمیر مودم و تجهیزات شبکه از «کالای دیجیتال» به «خدمات شبکه» رفت؛
+    //    • کل زیرگروه «شبکه و سرور» (نصب شبکه، کابل‌کشی و رک، کانفیگ سرور، مجازی‌سازی، VoIP) به
+    //      دستور مالک به «خدمات شبکه» زیر خدمات کامپیوتری منتقل شد؛ «امنیت و پنتست» در فناوری
+    //      اطلاعات ماند و «راه‌اندازی POS و دیتاکالکتور» کنار سرویس دیتاکالکتور در تجهیزات فروشگاهی نشست؛
+    //    • نام زیرگروه «موتورسیکلت» به «موتورسیکلت و دوچرخه» دقیق شد.
+    //    الگوی پیام ۴۷: UPDATE..FROM (VALUES) تکه‌تکه — idempotent؛ فقط category/subcategory،
+    //    هیچ نام/نرخ/وضعیت فعالیتی دست نمی‌خورد.
+    if (s.SVC_SUBCATS_14051011 !== '1') {
+      const esc58 = (v: string) => v.replace(/'/g, "''");
+      const items58 = SVC_SUBCATS_14051011;
+      let upd58 = 0;
+      for (let i = 0; i < items58.length; i += 250) {
+        const chunk = items58.slice(i, i + 250)
+          .map((it) => `('${esc58(it.key)}', '${esc58(it.category)}', '${esc58(it.subcategory)}')`)
+          .join(', ');
+        upd58 += await db.$executeRawUnsafe(
+          `UPDATE "Service" AS s SET "category" = v.cat, "subcategory" = v.sub FROM (VALUES ${chunk}) AS v(k, cat, sub) WHERE s."key" = v.k`
+        );
+      }
+      for (const r of SUBCAT_RENAMES_14051011) {
+        await db.service.updateMany({
+          where: { category: r.category, subcategory: r.from },
+          data: { subcategory: r.to },
+        });
+      }
+      await setSetting('SVC_SUBCATS_14051011', '1');
+      await db.activityLog.create({
+        data: {
+          actor: 'SYSTEM',
+          action: 'پیام ۵۸ — زیرگروه‌های نامدار همهٔ دسته‌ها (خدمات پرینتر/مانیتور/شبکه و...)',
+          detail: `${upd58.toLocaleString('fa-IR')} ردیف بروز شد | دستهٔ خدمات کامپیوتری: ۷ زیرگروه نامدار | خانوادهٔ پرینتر + شارژ کارتریج + مودم‌ها + شبکه و سرور به خدمات کامپیوتری منتقل شد | POS به تجهیزات فروشگاهی | نقشهٔ کامل: catalog-subcats-14051011.ts`,
+        },
+      }).catch(() => undefined);
+    }
     if (s.VERSION !== 'v1.9.1') await setSetting('VERSION', 'v1.9.1'); // پیام ۵۴ — تعمیر کامپیوتر دسته شد + حذف نشان‌های اعتماد «در حال دریافت» + حذف کامل شمارندهٔ تعداد
     if (s.VERSION !== 'v1.9.2') await setSetting('VERSION', 'v1.9.2'); // پیام ۵۵ — دستهٔ واحد «خدمات کامپیوتری» + حذف قیمت/شمارنده از دسته‌ها + قیمت کل = جمع خدمات + نام «خدمات» + یک QR + حذف اینماد/ساماندهی
     if (s.VERSION !== 'v1.9.3') await setSetting('VERSION', 'v1.9.3'); // پیام ۵۷ — پروکسی داخلی پیامک برای پیام‌رسان انبوه + بالاؾمدن نسخهٔ کش سرویس‌ورکر برای پاک‌شدن کامل نمادهای قدیمی از دستگاه‌ها
+    if (s.VERSION !== 'v1.9.4') await setSetting('VERSION', 'v1.9.4'); // پیام ۵۸ — زیرگروه‌های نامدار همهٔ دسته‌ها + جستجوی تیک‌خور میز خدمات و میز کالا
 
     done = true;
   } catch {

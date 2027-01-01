@@ -387,7 +387,8 @@ function AddDetailDialog({ svc, lang }: { svc: ServiceLite; lang: Lang }) {
 
 // ─── کارت خدمت با ریز جزئیات تیک‌خور ─────────────────────────
 function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hlQuery?: string }) {
-  const { cart, addToCart, setCartDetails } = useAs();
+  // پیام ۵۸: تیکِ انتخاب روی هر کارت خدمت — نتیجهٔ جستجو/فهرست آمادهٔ تیک‌زدن و انتخاب است (دستور مالک)
+  const { cart, addToCart, removeFromCart, setCartDetails } = useAs();
   const inCart = cart.find((c) => c.key === s.key);
   const [openDetails, setOpenDetails] = useState(false);
   const [sel, setSel] = useState<Record<string, number>>({}); // detailId -> qty
@@ -553,16 +554,33 @@ function ServiceCard({ s, lang, hlQuery = '' }: { s: ServiceLite; lang: Lang; hl
             )}
           </div>
           {inCart ? (
-            /* دستور مالک: شمارندهٔ تعداد (‎+/۱/−‎) حذف شد — فقط نشانِ «در سبد» بدون هیچ دکمه‌ای */
-            <span className="flex shrink-0 items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-              <BadgeCheck className="h-3.5 w-3.5" />
+            /* پیام ۵۸: تیکِ انتخاب — با تیک‌زدن خدمت به سبد می‌رود و با برداشتن تیک برمی‌گردد؛
+               شمارندهٔ تعداد (‎+/۱/−‎) طبق پیام ۵۳/۵۴ همچنان وجود ندارد */
+            <label
+              htmlFor={`pick-${s.key}`}
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
+            >
+              <Checkbox
+                id={`pick-${s.key}`}
+                checked={!!inCart}
+                onCheckedChange={(v) => (v ? addToCart(s.key, selIds) : removeFromCart(s.key))}
+                className="shrink-0"
+              />
               {lang === 'fa' ? 'در سبد' : 'In cart'}
-            </span>
+            </label>
           ) : (
-            <Button size="sm" onClick={() => addToCart(s.key, selIds)} className="gap-1.5">
-              <Plus className="h-4 w-4" />
-              {lang === 'fa' ? 'افزودن' : 'Add'}
-            </Button>
+            <label
+              htmlFor={`pick-${s.key}`}
+              className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-bold transition-colors hover:bg-secondary"
+            >
+              <Checkbox
+                id={`pick-${s.key}`}
+                checked={false}
+                onCheckedChange={(v) => (v ? addToCart(s.key, selIds) : removeFromCart(s.key))}
+                className="shrink-0"
+              />
+              {lang === 'fa' ? 'انتخاب' : 'Select'}
+            </label>
           )}
         </div>
 

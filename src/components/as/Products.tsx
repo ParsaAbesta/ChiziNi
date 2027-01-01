@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Package, Loader2, BadgeCheck, ShoppingCart, Wrench, CalendarDays, Landmark, Copy, ShieldCheck, Cpu } from 'lucide-react';
+import { Package, Loader2, BadgeCheck, ShoppingCart, Wrench, CalendarDays, Landmark, Copy, ShieldCheck, Cpu, Search, Trash2 } from 'lucide-react';
+import { normalizeFa, preNormDoc, rankDocs, prepareQuery, SEARCH_MIN_SCORE } from '@/lib/searchEngine'; // پیام ۵۸: همان موتور جستجوی میز خدمات
 import { useAs } from './store';
 import { t } from './i18n';
 import { money, moneyLabel, ProductIconView, faDigits } from './util';
@@ -80,12 +81,15 @@ interface OrderResult {
   loyaltyPct?: number;
   loyaltyAmount?: number;
   discountSrc?: 'REFERRAL' | 'LOYALTY' | 'PLUS' | 'NONE';
+  marginPct?: number; // پلن ۲٫۱: حاشیهٔ شفاف کالا (٪)
+  careFee?: number; // پلن ۲٫۱: چیزینی کر کالا (اختیاری)
   leadTimeDays: string;
   paySheba: boolean;
   sheba: string | null;
   pol: string | null;
   accountName: string;
   nameFa: string;
+  items?: Array<{ nameFa: string; qty: number; unitPrice: number }>; // پیام ۵۸: ردیف‌های سفارش چندکالایی
 }
 
 // ─── سفارش خدمات کنار خرید (پیام ۱۱) ─────────────────────────
@@ -96,9 +100,12 @@ const ADDON_SERVICES = [
   { key: 'moving', fa: 'حمل تا طبقه و نصب نهایی', en: 'Carry to floor & final install', price: 700_000 },
 ];
 
-function OrderDialog({ p, lang, minInvoice, onClose }: { p: ProductLite; lang: 'fa' | 'en'; minInvoice: number; onClose: () => void }) {
+// پیام ۵۸: پروندهٔ سفارش چندکالایی میز کالا — نتیجهٔ مستقیم جستجوی تیک‌خور؛
+// «items» = ردیف‌های تیک‌خورده (۱ ردیف = همان سفارش تک‌کالای قدیمی)
+function OrderDialog({ items, lang, minInvoice, onClose }: { items: ProductLite[]; lang: 'fa' | 'en'; minInvoice: number; onClose: () => void }) {
   const { toast } = useToast();
-  const [qty, setQty] = useState(1);
+  const [rows, setRows] = useState<ProductLite[]>(items);
+  const [qtys, setQtys] = useState<Record<string, number>>(() => Object.fromEntries(items.map((it) => [it.key, 1])));
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
   const [address, setAddress] = useState('');
@@ -115,12 +122,13 @@ function OrderDialog({ p, lang, minInvoice, onClose }: { p: ProductLite; lang: '
   const fa = lang === 'fa';
 
   const servicesTotal = ADDON_SERVICES.filter((a) => addons[a.key]).reduce((s, a) => s + a.price, 0);
+  const p = rows[0]; // کالای مرجع برای ظاهر کارت/آیکون — سفارش چندکالایی: ردیف نخست
+  const listTotal = rows.reduce((sum, it) => sum + it.price * (qtys[it.key] ?? 1), 0);
   // برآورد صفحهٔ پرداخت (پلن v3) — محاسبهٔ قطعی سمت سرور انجام می‌شود
-  const listTotal = p.price * qty;
   const estExpert = Math.round((listTotal * p.expertSharePct) / 1000) * 1000;
   const estPlatform = Math.round((listTotal * p.platformMarginPct) / 1000) * 1000;
   const estMarkup = estExpert + estPlatform;
-  const estCourier = p.courierFee;
+  const estCourier = rows.reduce((mx, it) => Math.max(mx, it.courierFee), 0);
   const beforeMin = listTotal + estMarkup + estCourier + servicesTotal;
   const minAdj = Math.max(0, minInvoice - beforeMin);
   const total = beforeMin + minAdj;
@@ -151,8 +159,10 @@ function OrderDialog({ p, lang, minInvoice, onClose }: { p: ProductLite; lang: '
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          productKey: p.key,
-          qty,
+          productKey: rows[0].key,
+          qty: qtys[rows[0].key] ?? 1,
+          // پیام ۵۸: سفارش چندکالایی — سرور همهٔ ردیف‌ها را با یک کد ثبت می‌کند
+          items: rows.map((it) => ({ productKey: it.key, qty: qtys[it.key] ?? 1 })),
           care,
           fullName: fullName.trim(),
           mobile: mobile.trim(),
@@ -192,10 +202,41 @@ function OrderDialog({ p, lang, minInvoice, onClose }: { p: ProductLite; lang: '
           ) : (
             <ArtTile subject={subjectForProduct(p.category, p.key)} className="h-9 w-9" />
           )}
-          {t('productOrder', lang)} — {fa ? p.nameFa : p.nameEn}
+          {t('productOrder', lang)} — {rows.length > 1 ? `${faDigits(rows.length)} کالای انتخابی` : fa ? p.nameFa : p.nameEn}
         </DialogTitle>
         <DialogDescription className="text-start leading-6 pt-1">{fa ? p.descFa : p.descEn}</DialogDescription>
       </DialogHeader>
+
+      {/* پیام ۵۸: ردیف‌های سفارش چندکالایی — تعداد هر کالا + حذف ردیف */}
+      {rows.length > 1 && (
+        <div className="rounded-xl border border-primary/20 bg-primary/[0.04] p-2.5">
+          {rows.map((it) => (
+            <div key={it.key} className="flex items-center gap-2 border-b last:border-0 border-primary/10 py-1.5">
+              <span className="min-w-0 flex-1 truncate text-xs font-bold">{fa ? it.nameFa : it.nameEn}</span>
+              <Input
+                type="number"
+                min={1}
+                max={99}
+                value={qtys[it.key] ?? 1}
+                onChange={(e) => setQtys((s) => ({ ...s, [it.key]: Math.min(99, Math.max(1, parseInt(e.target.value) || 1)) }))}
+                className="h-7 w-16 ltr-num"
+                aria-label={fa ? 'تعداد' : 'Qty'}
+              />
+              <span className="w-24 text-[11px] font-bold text-primary ltr-num" dir="ltr">{money(it.price * (qtys[it.key] ?? 1), lang)}</span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 shrink-0"
+                aria-label={fa ? 'حذف ردیف' : 'Remove row'}
+                disabled={rows.length <= 1}
+                onClick={() => { setRows((rs) => rs.filter((x) => x.key !== it.key)); }}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {done ? (
         <div className="flex flex-col items-center gap-3 py-4 text-center">
@@ -206,9 +247,31 @@ function OrderDialog({ p, lang, minInvoice, onClose }: { p: ProductLite; lang: '
           <p className="text-xs text-muted-foreground">{t('poCode', lang)}:</p>
           <p className="rounded-lg bg-secondary px-4 py-2 text-lg font-extrabold tracking-wider" dir="ltr">{done.code}</p>
           <div className="w-full rounded-xl bg-secondary/60 p-3 text-xs leading-6 text-start">
+            {/* پیام ۵۸: ردیف‌های سفارش چندکالایی در رسید */}
+            {(done.items?.length ?? 0) > 1 && (
+              <div className="mb-1.5 rounded-lg bg-background px-2.5 py-1.5">
+                {done.items!.map((it) => (
+                  <p key={it.nameFa} className="flex justify-between gap-2">
+                    <span className="min-w-0 truncate">{it.nameFa} × {faDigits(it.qty)}</span>
+                    <b className="ltr-num shrink-0" dir="ltr">{money(it.unitPrice * it.qty, lang)}</b>
+                  </p>
+                ))}
+              </div>
+            )}
             <p className="flex justify-between"><span>{fa ? 'قیمت کالا × تعداد' : 'Goods price × qty'}</span><b className="ltr-num" dir="ltr">{money(done.goodsTotal, lang)}</b></p>
-            <p className="flex justify-between"><span>{fa ? `سهم کارشناس +${toFa(String(Math.round(done.expertSharePct * 100)))}٪` : `Expert share +${Math.round(done.expertSharePct * 100)}%`}</span><b className="ltr-num" dir="ltr">{money(done.expertShareAmount, lang)}</b></p>
-            <p className="flex justify-between"><span>{fa ? `افزایش قیمت پلتفرم +${toFa(String(Math.round(done.platformMarginPct * 100)))}٪` : `Platform margin +${Math.round(done.platformMarginPct * 100)}%`}</span><b className="ltr-num" dir="ltr">{money(done.platformMarginAmount, lang)}</b></p>
+            {/* پلن ۲٫۱: حاشیهٔ شفاف + چیزینی کر کالا — ردیف‌های کارشناس/پلتفرمِ پلن v3 فقط وقتی سرور ارسال‌شان کند */}
+            {(done.marginPct ?? 0) > 0 && (
+              <p className="flex justify-between"><span>{fa ? `حاشیهٔ شفاف کالا +${toFa(String(Math.round(done.marginPct!)))}٪` : `Transparent margin +${Math.round(done.marginPct!)}%`}</span><b className="ltr-num" dir="ltr">{money(Math.max(0, done.goodsTotal - Math.round(done.goodsTotal / (1 + (done.marginPct ?? 0) / 100))), lang)}</b></p>
+            )}
+            {(done.careFee ?? 0) > 0 && (
+              <p className="flex justify-between"><span>{fa ? 'چیزینی کر کالا (تعویض ۷ روزه، اختیاری)' : 'Chizini Care (7-day swap, optional)'}</span><b className="ltr-num" dir="ltr">{money(done.careFee!, lang)}</b></p>
+            )}
+            {(done.expertShareAmount ?? 0) > 0 && (
+              <p className="flex justify-between"><span>{fa ? `سهم کارشناس +${toFa(String(Math.round((done.expertSharePct ?? 0) * 100)))}٪` : `Expert share +${Math.round((done.expertSharePct ?? 0) * 100)}%`}</span><b className="ltr-num" dir="ltr">{money(done.expertShareAmount!, lang)}</b></p>
+            )}
+            {(done.platformMarginAmount ?? 0) > 0 && (
+              <p className="flex justify-between"><span>{fa ? `افزایش قیمت پلتفرم +${toFa(String(Math.round((done.platformMarginPct ?? 0) * 100)))}٪` : `Platform margin +${Math.round((done.platformMarginPct ?? 0) * 100)}%`}</span><b className="ltr-num" dir="ltr">{money(done.platformMarginAmount!, lang)}</b></p>
+            )}
             {done.courierFee > 0 && (
               <p className="flex justify-between"><span>{fa ? 'هزینهٔ ارسال و بسته‌بندی (پیک)' : 'Shipping & packaging (courier)'}</span><b className="ltr-num" dir="ltr">{money(done.courierFee, lang)}</b></p>
             )}
@@ -286,7 +349,8 @@ function OrderDialog({ p, lang, minInvoice, onClose }: { p: ProductLite; lang: '
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-1.5">
               <Label>{t('productQty', lang)}</Label>
-              <Input type="number" min={1} max={99} value={qty} onChange={(e) => setQty(Math.min(99, Math.max(1, parseInt(e.target.value) || 1)))} />
+              {/* پیام ۵۸: سفارش چندکالایی تعداد را در ردیف‌های بالای فرم دارد — اینجا فقط سفارش تک‌کالایی */}
+              <Input type="number" min={1} max={99} value={qtys[rows[0].key] ?? 1} onChange={(e) => setQtys((s) => ({ ...s, [rows[0].key]: Math.min(99, Math.max(1, parseInt(e.target.value) || 1)) }))} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>{t('fullName', lang)} *</Label>
@@ -376,7 +440,7 @@ function OrderDialog({ p, lang, minInvoice, onClose }: { p: ProductLite; lang: '
   );
 }
 
-function ProductCard({ p, lang, onOrder }: { p: ProductLite; lang: 'fa' | 'en'; onOrder: (p: ProductLite) => void }) {
+function ProductCard({ p, lang, onOrder, selected = false, onToggle }: { p: ProductLite; lang: 'fa' | 'en'; onOrder: (p: ProductLite) => void; selected?: boolean; onToggle?: (on: boolean) => void }) {
   const fa = lang === 'fa';
   const isGoods = p.section === 'GOODS';
   // دادهٔ انبار/تدارکات فقط داخلی است — هیچ منبع خریدی به مشتری نمایش داده نمی‌شود
@@ -435,6 +499,20 @@ function ProductCard({ p, lang, onOrder }: { p: ProductLite; lang: 'fa' | 'en'; 
               <Button size="sm" variant="outline" className="gap-1.5">{t('ownDownload', lang)}</Button>
             </a>
           )}
+          {/* پیام ۵۸: تیکِ انتخاب برای سفارش چندکالایی — نتیجهٔ جستجو/فهرست آمادهٔ تیک‌زدن است */}
+          {onToggle && (
+            <label
+              htmlFor={`pick-${p.key}`}
+              className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                selected
+                  ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                  : 'border-border bg-background hover:bg-secondary'
+              }`}
+            >
+              <Checkbox id={`pick-${p.key}`} checked={selected} onCheckedChange={(v) => onToggle(!!v)} className="shrink-0" />
+              {selected ? (fa ? 'انتخاب شد' : 'Selected') : (fa ? 'انتخاب' : 'Select')}
+            </label>
+          )}
           <Button size="sm" className="gap-1.5" onClick={() => onOrder(p)}>
             <ShoppingCart className="h-4 w-4" />
             {t('productOrder', lang)}
@@ -450,10 +528,16 @@ function ProductCard({ p, lang, onOrder }: { p: ProductLite; lang: 'fa' | 'en'; 
 export default function Products({ own: ownView = false }: { own?: boolean } = {}) { // پیام ۲۳: own → فقط میز محصولات
   const { lang } = useAs();
   const [products, setProducts] = useState<ProductLite[] | null>(null);
-  const [selected, setSelected] = useState<ProductLite | null>(null);
+  const [selected, setSelected] = useState<ProductLite[] | null>(null); // پیام ۵۸: ردیف‌های پروندهٔ سفارش (۱ یا چند کالا)
   const [minInvoice, setMinInvoice] = useState(5_000_000);
   const [disabledNote, setDisabledNote] = useState<string | null>(null); // پیام ۲۱: پردهٔ موقت تا تأیید قیمت‌ها
   const [ownEmpty, setOwnEmpty] = useState(false); // پیام ۴۴ بند ۷: بخش تولیدات ما موقتاً خالی است (دستور مالک)
+  // پیام ۵۸: جستجوی میز کالا + تیکِ انتخاب برای سفارش چندکالایی (دستور مالک: نتیجهٔ جستجو آمادهٔ تیک‌زدن و انتخاب باشد)
+  const [q, setQ] = useState('');
+  const [dq, setDq] = useState(''); // پرس‌وجوی debounce‌شدهٔ ۱۵۰ms — همان الگوی میز خدمات
+  const [cat, setCat] = useState<string | null>(null);
+  const [tab, setTab] = useState<'goods' | 'own'>(ownView ? 'own' : 'goods');
+  const [sel, setSel] = useState<Record<string, number>>({}); // key → تعداد (تیک = ۱)
   const fa = lang === 'fa';
 
   useEffect(() => {
@@ -471,6 +555,64 @@ export default function Products({ own: ownView = false }: { own?: boolean } = {
 
   const goods = useMemo(() => (products ?? []).filter((p) => p.section === 'GOODS'), [products]);
   const own = useMemo(() => (products ?? []).filter((p) => p.section === 'OWN'), [products]); // پیام ۲۳: تولیدات خودمان
+
+  // پیام ۵۸: جستجوی زندهٔ میز کالا — همان موتور میز خدمات؛ برند/مدل هم داخل نام جستجو می‌نشیند
+  const searchIndex = useMemo(() => {
+    const pool = [...goods, ...own].map((p) => ({
+      ...p,
+      nameFa: `${p.nameFa} ${p.brand ?? ''} ${p.model ?? ''}`,
+    }));
+    for (const doc of pool) preNormDoc(doc);
+    return pool;
+  }, [goods, own]);
+
+  useEffect(() => {
+    const id = setTimeout(() => setDq(q), 150);
+    return () => clearTimeout(id);
+  }, [q]);
+
+  const byKey = useMemo(() => new Map((products ?? []).map((p) => [p.key, p as ProductLite])), [products]);
+
+  function filterList(src: ProductLite[]): ProductLite[] {
+    const inScope = src.filter((p) => !cat || p.category === cat);
+    if (!dq.trim()) return inScope;
+    const docs = inScope.map((p) => searchIndex.find((x) => x.key === p.key)!).filter(Boolean);
+    return rankDocs(docs, dq).map((d) => byKey.get(d.key)!).filter(Boolean);
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const filteredGoods = useMemo(() => filterList(goods), [goods, cat, dq, searchIndex, byKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const filteredOwn = useMemo(() => filterList(own), [own, cat, dq, searchIndex, byKey]);
+
+  // چیپ دسته‌های کالا — از فهرست تب فعال (مرتب فارسی)
+  const FA_COLLATOR = new Intl.Collator('fa', { sensitivity: 'base', numeric: true });
+  const tabCats = useMemo(() => {
+    const src = tab === 'goods' ? goods : own;
+    const seen: string[] = [];
+    for (const p of src) if (p.category && !seen.includes(p.category)) seen.push(p.category);
+    return seen.sort(FA_COLLATOR.compare);
+  }, [tab, goods, own]);
+
+  // سینی انتخاب‌شده‌ها — جمع و تعداد زنده
+  const selKeys = Object.keys(sel);
+  const selCount = selKeys.length;
+  const selTotal = selKeys.reduce((sum, k) => sum + (byKey.get(k)?.price ?? 0) * (sel[k] || 1), 0);
+  function toggleSel(key: string, on: boolean) {
+    setSel((s) => {
+      const next = { ...s };
+      if (on) next[key] = 1;
+      else delete next[key];
+      return next;
+    });
+  }
+  function openSelOrder() {
+    const items = selKeys.map((k) => byKey.get(k)).filter(Boolean) as ProductLite[];
+    if (items.length) setSelected(items);
+  }
+  function clearSearch() {
+    setQ('');
+    setDq('');
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-3 sm:px-4 pb-10">
@@ -502,67 +644,163 @@ export default function Products({ own: ownView = false }: { own?: boolean } = {
           {t('loading', lang)}
         </div>
       ) : (
-        <Tabs defaultValue={ownView ? 'own' : 'goods'} className="mt-6">
-          <TabsList className="w-full sm:w-auto">
-            {!ownView && (
-              <TabsTrigger value="goods" className="gap-1.5">
-                <Package className="h-4 w-4" />
-                {t('tabGoods', lang)} <Badge variant="secondary" className="text-[10px]">{faDigits(goods.length)}</Badge>
-              </TabsTrigger>
-            )}
-            <TabsTrigger value="own" className="gap-1.5">
-              <Cpu className="h-4 w-4" />
-              {t('tabOwn', lang)} <Badge variant="secondary" className="text-[10px]">{faDigits(own.length)}</Badge>
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="goods" className="mt-4">
-            {goods.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-primary/40 bg-primary/[0.04] p-10 text-center">
-                <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Package className="h-7 w-7" />
-                </span>
-                <p className="mt-4 text-sm font-bold leading-7">{t('emptyProducts', lang)}</p>
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {goods.map((p) => (
-                  <ProductCard key={p.key} p={p} lang={lang} onOrder={setSelected} />
-                ))}
-              </div>
-            )}
-          </TabsContent>
-
-          <TabsContent value="own" className="mt-4">
-            {/* پیام ۴۴ بند ۷ (اصلاح مالک): اطلاعیهٔ خالی بودن موقت بخش تولیدات ما */}
-            {ownEmpty && (
-              <p className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
-                {fa
-                  ? 'بخش «تولیدات ما» موقتاً خالی است — تا اعلام فهرست جدید از سوی مدیریت.'
-                  : 'Our productions are temporarily empty — the new list is coming from management.'}
+        <>
+          {/* پیام ۵۸: جستجوی میز کالا — نتیجه آمادهٔ تیک‌زدن و انتخاب (دستور مالک) */}
+          <div className="mt-5 flex flex-col gap-3">
+            <div className="relative">
+              <Search className="absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') clearSearch(); }}
+                placeholder={fa ? 'جستجوی کالا… (مثلاً پرینتر، لپ‌تاپ لنوو، یخچال)' : 'Search goods… (printer, Lenovo laptop, fridge)'}
+                aria-label={fa ? 'جستجوی کالا' : 'Search goods'}
+                className="neon-search h-10 w-full rounded-xl border bg-background ps-9 pe-10 text-sm outline-none"
+              />
+              {q && (
+                <button
+                  onClick={clearSearch}
+                  aria-label={fa ? 'پاک‌کردن جستجو' : 'Clear search'}
+                  className="absolute top-1/2 end-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-sm text-muted-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            {dq.trim() && (
+              <p className="-mt-1.5 text-xs font-bold">
+                <span className="neon-green">{faDigits((tab === 'goods' ? filteredGoods : filteredOwn).length)}</span>{' '}
+                <span className="text-muted-foreground">{fa ? `نتیجه برای «${dq.trim()}»` : `results for “${dq.trim()}”`}</span>
               </p>
             )}
-            {own.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-primary/40 bg-primary/[0.04] p-10 text-center">
-                <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Cpu className="h-7 w-7" />
-                </span>
-                <p className="mt-4 text-sm font-bold leading-7">{t('emptySoftware', lang)}</p>
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {own.map((p) => (
-                  <ProductCard key={p.key} p={p} lang={lang} onOrder={setSelected} />
+            {tabCats.length > 0 && (
+              <div className="-mt-1.5 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+                <button
+                  onClick={() => setCat(null)}
+                  className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors ${cat === null ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-secondary'}`}
+                >
+                  {fa ? 'همهٔ دسته‌ها' : 'All categories'}
+                </button>
+                {tabCats.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setCat(cat === c ? null : c)}
+                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors ${cat === c ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-secondary'}`}
+                  >
+                    {c}
+                  </button>
                 ))}
               </div>
             )}
-          </TabsContent>
-        </Tabs>
+          </div>
+
+          <Tabs
+            value={tab}
+            onValueChange={(v) => { setTab(v as 'goods' | 'own'); setCat(null); }}
+            className="mt-4"
+          >
+            <TabsList className="w-full sm:w-auto">
+              {!ownView && (
+                <TabsTrigger value="goods" className="gap-1.5">
+                  <Package className="h-4 w-4" />
+                  {t('tabGoods', lang)} <Badge variant="secondary" className="text-[10px]">{faDigits(filteredGoods.length)}</Badge>
+                </TabsTrigger>
+              )}
+              <TabsTrigger value="own" className="gap-1.5">
+                <Cpu className="h-4 w-4" />
+                {t('tabOwn', lang)} <Badge variant="secondary" className="text-[10px]">{faDigits(filteredOwn.length)}</Badge>
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="goods" className="mt-4">
+              {filteredGoods.length === 0 ? (
+                <div className="rounded-3xl border border-dashed border-primary/40 bg-primary/[0.04] p-10 text-center">
+                  <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                    <Search className="h-7 w-7" />
+                  </span>
+                  <p className="mt-4 text-sm font-bold leading-7">
+                    {dq.trim() || cat
+                      ? (fa ? 'نتیجه‌ای یافت نشد — عبارت یا دستهٔ دیگری را امتحان کنید.' : 'No results — try another phrase or category.')
+                      : t('emptyProducts', lang)}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredGoods.map((p) => (
+                    <ProductCard
+                      key={p.key}
+                      p={p}
+                      lang={lang}
+                      onOrder={(pp) => setSelected([pp])}
+                      selected={!!sel[p.key]}
+                      onToggle={(on) => toggleSel(p.key, on)}
+                    />
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="own" className="mt-4">
+              {/* پیام ۴۴ بند ۷ (اصلاح مالک): اطلاعیهٔ خالی بودن موقت بخش تولیدات ما */}
+              {ownEmpty && filteredOwn.length > 0 && (
+                <p className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[11px] leading-5 text-amber-900 dark:text-amber-200">
+                  {fa
+                    ? 'بخش «تولیدات ما» موقتاً خالی است — تا اعلام فهرست جدید از سوی مدیریت.'
+                    : 'Our productions are temporarily empty — the new list is coming from management.'}
+                </p>
+              )}
+              {filteredOwn.length === 0 ? (
+                <div className="rounded-3xl border border-dashed border-primary/40 bg-primary/[0.04] p-10 text-center">
+                  <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                    <Cpu className="h-7 w-7" />
+                  </span>
+                  <p className="mt-4 text-sm font-bold leading-7">
+                    {dq.trim() || cat
+                      ? (fa ? 'نتیجه‌ای یافت نشد — عبارت یا دستهٔ دیگری را امتحان کنید.' : 'No results — try another phrase or category.')
+                      : t('emptySoftware', lang)}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredOwn.map((p) => (
+                    <ProductCard
+                      key={p.key}
+                      p={p}
+                      lang={lang}
+                      onOrder={(pp) => setSelected([pp])}
+                      selected={!!sel[p.key]}
+                      onToggle={(on) => toggleSel(p.key, on)}
+                    />
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+
+          {/* پیام ۵۸: سینی انتخاب‌شده‌ها — سفارش چندکالایی با یک فرم و یک کد سفارش */}
+          {selCount > 0 && (
+            <div className="fixed bottom-4 inset-x-4 z-30 mx-auto max-w-md rounded-2xl border border-primary/30 bg-background/95 p-3 shadow-xl backdrop-blur">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                <span>
+                  {faDigits(selCount)} {fa ? 'کالا انتخاب شده — جمع: ' : 'selected — total: '}
+                  <span className="ltr-num text-primary" dir="ltr">{money(selTotal, lang)}</span>
+                </span>
+                <button onClick={() => setSel({})} className="text-[11px] text-muted-foreground hover:underline">
+                  {fa ? 'پاک‌کردن انتخاب‌ها' : 'Clear selection'}
+                </button>
+              </div>
+              <Button className="mt-2 w-full gap-2 text-sm font-bold" onClick={openSelOrder}>
+                <ShoppingCart className="h-4 w-4" />
+                {fa ? 'ثبت سفارش انتخاب‌شده‌ها' : 'Order selected items'}
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {selected && (
         <Dialog open onOpenChange={(o) => !o && setSelected(null)}>
-          <OrderDialog p={selected} lang={lang} minInvoice={minInvoice} onClose={() => setSelected(null)} />
+          <OrderDialog items={selected} lang={lang} minInvoice={minInvoice} onClose={() => setSelected(null)} />
         </Dialog>
       )}
     </div>
