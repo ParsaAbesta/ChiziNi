@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { cachedJson, cacheHeaders } from '@/lib/edgeCache';
+import { cachedJson, cacheHeaders, edgeGetJson } from '@/lib/edgeCache';
 import { weekFactorFor, hourFactorFor, SERVICE_MARKUP_PCT } from '@/lib/pricing';
 import { tehranDateKey } from '@/lib/jalali';
 
@@ -14,6 +14,12 @@ export const dynamic = 'force-dynamic';
  *  «قیمت روز» روی خود دکمهٔ استعلام؛ همان فرمول /api/price-inquiry خدمت. */
 export async function GET(req: Request) {
   const edition = new URL(req.url).searchParams.get('edition') === 'WORLD' ? 'WORLD' : 'IRAN';
+  // پیام ۵۹ (سرعت): فست‌پس‌مس کش لبهٔ کولو — پیش از هر کوئری/بوت‌استرپ؛
+  // میز خدمات در isolate تازه هم در چند ده میلی‌ثانیه پاسخ می‌گیرد
+  const early = await edgeGetJson(`services:${edition}`);
+  if (early !== undefined) {
+    return NextResponse.json(early, { headers: cacheHeaders('cached', 60, 600) });
+  }
   try {
     const { data, state } = await cachedJson(`services:${edition}`, 60_000, async () => {
       const services = await db.service.findMany({

@@ -5,7 +5,7 @@ import { ensureBootstrap } from '@/lib/bootstrap'; // پیام ۴۴ بند ۷ (�
 import { isPriceFresh, freshCutoffJalaliKey, freshCutoffLabel, courierFeeFor, goodsSellBase, PRICE_RULE_MARKET_UNDERCUT } from '@/lib/inventory';
 import { HEAVY_GOODS_CATEGORIES, MIZKALA_PUBLIC_ENABLE } from '@/lib/constants';
 import { computeOfferPolicy } from '@/lib/policy';
-import { cachedJson, cacheHeaders } from '@/lib/edgeCache';
+import { cachedJson, cacheHeaders, edgeGetJson } from '@/lib/edgeCache';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,8 +20,14 @@ export const dynamic = 'force-dynamic';
  *  • هزینهٔ ارسال و بسته‌بندی (پیک) فقط در صفحهٔ پرداخت اعمال می‌شود.
  *  فقط قیمت‌های تازه (از ۱۴۰۵/۰۸/۱۰ = ۲۰۲۶/۱۱/۰۱ به بعد) نمایش داده می‌شوند؛ مهر تازگی در هر بوت.
  *  پرده: تا مهاجرت ۴۲ کامل نشده، هیچ قیمت/موجودی‌ای عمومی نمی‌شود.
- *  سرعت: کش درون-isolate (۲ دقیقه) + کش لبهٔ s-maxage=120/SWR=3600 + fallback lastGood */
+ *  سرعت (پیام ۵۹): کش لبهٔ کولو Cache API (۱۰ دقیقه) با فست‌پس‌مس + کش درون-isolate (۱۰ دقیقه) + fallback lastGood */
 export async function GET() {
+  // پیام ۵۹ (سرعت): فست‌پس‌مس کش لبهٔ کولو (Cache API) — پیش از بوت‌استرپ و هر کوئری؛
+  // میز کالا در isolate تازه هم فوری پاسخ می‌گیرد (محاسبهٔ سرد قبلی ~۸ تا ۱۱ ثانیه بود)
+  const early = await edgeGetJson('products:v1');
+  if (early !== undefined) {
+    return NextResponse.json(early, { headers: cacheHeaders('cached', 300, 3600) });
+  }
   // پیام ۴۴ بند ۷ (اصلاح مالک): بوت‌استرپ زودتر اجرا شود تا بازگشت کالاها بلافاصله اعمال شود
   await ensureBootstrap();
   const s = await getSettings();
